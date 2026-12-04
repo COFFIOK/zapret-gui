@@ -19,7 +19,7 @@ namespace ZapretCS
         static readonly string[,] MigSteps = {
             { "Мои сайты и группы", "list-general-user.txt" },
             { "Исключения", "list-exclude-user, ipset-exclude-user" },
-            { "Игровой фильтр и автообновление", "game_filter, check_updates" },
+            { "Игровой фильтр, YouTube WS и автообновление", "game_filter, youtube_ws, check_updates" },
             { "Сайты, вписанные в списки zapret", "list-general, list-google, исключения" },
             { "Сайты для теста", "targets.txt" },
             { "Меню выбора групп в тесте", "test zapret.ps1" }
@@ -118,7 +118,7 @@ namespace ZapretCS
             {
                 case 0: n = MigCopy("lists\\list-general-user.txt"); return n > 0 ? new[] { "ok", "перенесено " + Plural(CountSites(System.IO.Path.Combine(migTo, "lists\\list-general-user.txt"))) } : new[] { "skip", "нечего переносить" };
                 case 1: n = MigCopy("lists\\list-exclude-user.txt", "lists\\ipset-exclude-user.txt"); return n > 0 ? new[] { "ok", "файлов: " + n } : new[] { "skip", "нечего переносить" };
-                case 2: n = MigCopy("utils\\game_filter.enabled", "utils\\check_updates.enabled"); return n > 0 ? new[] { "ok", "настройки перенесены" } : new[] { "skip", "используются стандартные" };
+                case 2: n = MigCopy("utils\\game_filter.enabled", "utils\\youtube_ws.enabled", "utils\\check_updates.enabled"); return n > 0 ? new[] { "ok", "настройки перенесены" } : new[] { "skip", "используются стандартные" };
                 case 3: n = MigMergeLists(); return n > 0 ? new[] { "ok", "добавлено: " + Plural(n) } : new[] { "skip", "в новой версии уже всё есть" };
                 case 4: n = MigTargets(); return n > 0 ? new[] { "ok", "добавлено: " + Plural(n) } : new[] { "skip", "в новой версии уже всё есть" };
                 default:

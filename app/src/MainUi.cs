@@ -309,7 +309,7 @@ namespace ZapretCS
                     if (State == "starting")
                     {
                         SetVisual("off", "Не удалось запустить");
-                        Toast("winws.exe не запустился. Попробуй другую стратегию" + (hiddenStart ? " или включи «Показывать окно winws», чтобы увидеть ошибку." : "."), true);
+                        Toast("zapret не запустился. Попробуй другую стратегию" + (hiddenStart ? " или включи «Показывать окно zapret», чтобы увидеть ошибку." : "."), true);
                     }
                     else { State = "x"; RefreshState(); }
                 }

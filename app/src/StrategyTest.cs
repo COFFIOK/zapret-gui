@@ -185,8 +185,8 @@ namespace ZapretCS
         // ---- фоновая проверка (отдельный поток) ----
         static void KillWinws()
         {
-            foreach (var p in Process.GetProcessesByName("winws")) { try { p.Kill(); } catch { } p.Dispose(); }
-            for (int i = 0; i < 20 && Process.GetProcessesByName("winws").Length > 0; i++) Thread.Sleep(100);
+            ZapretCore.KillAll();
+            for (int i = 0; i < 20 && ZapretCore.Procs().Length > 0; i++) Thread.Sleep(100);
             Thread.Sleep(200);
         }
         // «Остановить» обрывает проверку сразу: гасим запущенные curl и winws, новые проверки не начинаются
@@ -196,7 +196,7 @@ namespace ZapretCS
         {
             abortChecks = true;
             lock (liveCurl) foreach (var p in liveCurl) { try { p.Kill(); } catch { } }
-            foreach (var p in Process.GetProcessesByName("winws")) { try { p.Kill(); } catch { } p.Dispose(); }
+            ZapretCore.KillAll();
         }
         // скорость (КБ/с): главная YouTube и большая картинка с её серверов, одновременно; 0 — не загрузилось
         static readonly string[] SpeedUrls = { "https://www.youtube.com/", "https://i.ytimg.com/vi/aqz-KE-bpKQ/maxresdefault.jpg" };
@@ -295,11 +295,11 @@ namespace ZapretCS
                     if (sync.Cancel) break;
                     sync.Current = s[0]; sync.Phase = "start";
                     KillWinws();
-                    Process.Start(new ProcessStartInfo(System.IO.Path.Combine(bin, "winws.exe"), s[2]) { WorkingDirectory = bin, UseShellExecute = false, CreateNoWindow = true });
+                    Process.Start(new ProcessStartInfo(ZapretCore.ExePath(System.IO.Path.GetDirectoryName(bin.TrimEnd('\\'))), s[2]) { WorkingDirectory = bin, UseShellExecute = false, CreateNoWindow = true });
                     bool up = false;
-                    for (int i = 0; i < 50; i++) { if (Process.GetProcessesByName("winws").Length > 0) { up = true; break; } Thread.Sleep(100); }
+                    for (int i = 0; i < 50; i++) { if (ZapretCore.Procs().Length > 0) { up = true; break; } Thread.Sleep(100); }
                     // первой стратегии нужно больше времени: драйвер WinDivert загружается
-                    if (up) { Thread.Sleep(first ? 2500 : 700); up = Process.GetProcessesByName("winws").Length > 0; }
+                    if (up) { Thread.Sleep(first ? 2500 : 700); up = ZapretCore.Procs().Length > 0; }
                     if (!up)
                     {
                         lock (sync.Results) sync.Results.Add(new StratResult { Name = s[0], File = s[1], Failed = true });

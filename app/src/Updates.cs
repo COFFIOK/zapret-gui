@@ -340,8 +340,8 @@ namespace ZapretCS
                 string ex = System.IO.Path.Combine(parent, ".unpack-" + Guid.NewGuid().ToString("N").Substring(0, 10));
                 Sec.Extract(zip, ex);
                 var top = Directory.GetDirectories(ex);
-                string src = top.Length == 1 && !File.Exists(System.IO.Path.Combine(ex, "bin\\winws.exe")) ? top[0] : ex;
-                if (!File.Exists(System.IO.Path.Combine(src, "bin\\winws.exe"))) throw new Exception("в архиве нет zapret (bin\\winws.exe)");
+                string src = top.Length == 1 && !ZapretCore.HasExe(ex) ? top[0] : ex;
+                if (!ZapretCore.HasExe(src)) throw new Exception("в архиве нет zapret (bin\\winws2.exe)");
                 string dst = System.IO.Path.Combine(parent, "zapret-discord-youtube-" + tag);
                 if (Directory.Exists(dst)) dst += "-" + DateTime.Now.ToString("HHmmss");
                 Directory.Move(src, dst);

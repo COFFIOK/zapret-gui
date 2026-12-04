@@ -48,7 +48,7 @@ namespace ZapretCS
                     try { cands.AddRange(Directory.GetDirectories(s, "zapret*")); } catch { }
                     foreach (var c in cands)
                     {
-                        if (!File.Exists(Path.Combine(c, "bin\\winws.exe"))) continue;
+                        if (!HasExe(c)) continue;
                         if (found.Any(f => string.Equals(f.Path, c, StringComparison.OrdinalIgnoreCase))) continue;
                         var zf = new ZapretFolder { Path = c, Name = Path.GetFileName(c), Ver = new Version(0, 0) };
                         var m = Regex.Match(zf.Name, @"(\d+(\.\d+)+)");
@@ -119,6 +119,50 @@ namespace ZapretCS
             mode = mode.ToLowerInvariant();
         }
 
+        // ---- winws (zapret 1.x) или winws2 (zapret 2.x, на Lua) ----
+        public static readonly string[] ProcNames = { "winws", "winws2" };
+        public static bool HasExe(string dir)
+        {
+            return File.Exists(Path.Combine(dir, "bin\\winws2.exe")) || File.Exists(Path.Combine(dir, "bin\\winws.exe"));
+        }
+        public static string ExePath(string dir)
+        {
+            string p2 = Path.Combine(dir, "bin\\winws2.exe");
+            return File.Exists(p2) ? p2 : Path.Combine(dir, "bin\\winws.exe");
+        }
+        public static Process[] Procs()
+        {
+            var all = new List<Process>();
+            foreach (var n in ProcNames) all.AddRange(Process.GetProcessesByName(n));
+            return all.ToArray();
+        }
+        public static void KillAll()
+        {
+            foreach (var p in Procs()) { try { p.Kill(); } catch { } p.Dispose(); }
+        }
+
+        // режим «YouTube WS» из zapret 2.x (utils\youtube_ws.enabled, по умолчанию ws-disorder) — как в service.bat
+        static void YoutubeWs(out string options, out string profile)
+        {
+            options = ""; profile = "";
+            string mode = null;
+            try
+            {
+                string f = Path.Combine(Utils, "youtube_ws.enabled");
+                if (File.Exists(f))
+                    foreach (var l in File.ReadAllLines(f)) { var m = Regex.Match(l.Trim(), @"^mode=([a-z][a-z0-9-]*)$", RegexOptions.IgnoreCase); if (m.Success) mode = m.Groups[1].Value.ToLowerInvariant(); }
+                else mode = "ws-disorder";
+            }
+            catch { mode = "ws-disorder"; }
+            string actions, extra = null;
+            if (mode == "ws-fake") { actions = "--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero"; extra = "--blob=gz:0x00000000"; }
+            else if (mode == "ws-disorder") actions = "--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero";
+            else if (mode == "ws-disorder2") actions = "--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero";
+            else return;   // disabled или неизвестный режим
+            options = "--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@\"..\\lua\\wssize-compensate.lua\" --lua-init=@\"..\\lua\\wssize-retry.lua\"" + (extra != null ? " " + extra : "");
+            profile = "--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello " + actions + " --new";
+        }
+
         // ---- командная строка winws из батника (как это сделал бы cmd) ----
         public static string WinwsArgs(string batPath)
         {
@@ -127,9 +171,10 @@ namespace ZapretCS
             {
                 if (buf == null)
                 {
-                    var m = Regex.Match(l, "start\\s+\"zapret[^\"]*\"\\s+/min\\s+\"%BIN%winws\\.exe\"(.*)$");
+                    var m = Regex.Match(l, "start\\s+\"zapret[^\"]*\"\\s+/min\\s+\"%BIN%winws2?\\.exe\"(.*)$");
                     if (m.Success) buf = m.Groups[1].Value; else continue;
                 }
+                else if (l.Trim().Length == 0) continue;   // пустые строки между частями команды (как в zapret 2.x)
                 else buf += l;
                 if (buf.TrimEnd().EndsWith("^")) { buf = buf.TrimEnd(); buf = buf.Substring(0, buf.Length - 1) + " "; }
                 else break;
@@ -139,8 +184,9 @@ namespace ZapretCS
             string mode, tcp, udp; ReadGame(out mode, out tcp, out udp);
             string t = "12", u = "12";
             if (mode == "all") { t = tcp; u = udp; } else if (mode == "tcp") t = tcp; else if (mode == "udp") u = udp;
+            string ytOpt, ytProf; YoutubeWs(out ytOpt, out ytProf);
             var vars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
-                { "BIN", Root + "\\bin\\" }, { "LISTS", Lists + "\\" }, { "GameFilterTCP", t }, { "GameFilterUDP", u }, { "GameFilter", mode == "udp" ? u : t }
+                { "BIN", Root + "\\bin\\" }, { "LISTS", Lists + "\\" }, { "LUA", Root + "\\lua\\" }, { "YoutubeWSOptions", ytOpt }, { "YoutubeWSProfile", ytProf }, { "GameFilterTCP", t }, { "GameFilterUDP", u }, { "GameFilter", mode == "udp" ? u : t }
             };
             string s = Regex.Replace(buf, @"%(\w+)%", m => vars.ContainsKey(m.Groups[1].Value) ? vars[m.Groups[1].Value] : m.Value);
             if (Regex.IsMatch(s, @"%\w+%")) return null;
@@ -180,7 +226,7 @@ namespace ZapretCS
             {
                 PrepareUserLists();
                 try { Process.Start(new ProcessStartInfo("netsh.exe", "interface tcp set global timestamps=enabled") { CreateNoWindow = true, UseShellExecute = false }); } catch (Exception logEx) { Log.Err("tcp timestamps", logEx); }
-                var psi = new ProcessStartInfo(Path.Combine(Root, "bin\\winws.exe"), args)
+                var psi = new ProcessStartInfo(ExePath(Root), args)
                 { WorkingDirectory = Path.Combine(Root, "bin"), UseShellExecute = false, CreateNoWindow = true };
                 Process.Start(psi);
                 hidden = true;
@@ -211,14 +257,14 @@ namespace ZapretCS
                 }
             }
             catch { }
-            foreach (var p in Process.GetProcessesByName("winws")) { try { p.Kill(); } catch { } p.Dispose(); }
+            KillAll();
         }
 
         // Есть ли запущенный winws и с какой стратегией (по заголовку окна батника)
         public static bool RunningInfo(out string name)
         {
             name = null;
-            var ps = Process.GetProcessesByName("winws");
+            var ps = Procs();
             foreach (var p in ps)
             {
                 try { var m = Regex.Match(p.MainWindowTitle ?? "", @"^zapret:\s*(.+)$"); if (m.Success) name = m.Groups[1].Value.Trim(); } catch { }

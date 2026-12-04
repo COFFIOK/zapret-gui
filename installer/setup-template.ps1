@@ -59,7 +59,7 @@ function Find-ExistingZapret {
     }
     $found = @()
     foreach ($c in ($cands | Select-Object -Unique)) {
-        if (-not (Test-Path -LiteralPath (Join-Path $c 'bin\winws.exe'))) { continue }
+        if (-not ((Test-Path -LiteralPath (Join-Path $c 'bin\winws2.exe')) -or (Test-Path -LiteralPath (Join-Path $c 'bin\winws.exe')))) { continue }
         $ver = [version]'0.0'
         try { $m = Select-String -LiteralPath (Join-Path $c 'service.bat') -Pattern 'set "LOCAL_VERSION=([^"]+)"' | Select-Object -First 1; if ($m) { $ver = [version]$m.Matches[0].Groups[1].Value } } catch {}
         if ($ver -eq [version]'0.0' -and (Split-Path -Leaf $c) -match '(\d+(\.\d+)+)') { try { $ver = [version]$matches[1] } catch {} }
@@ -734,8 +734,9 @@ function Unpack-Zapret {
     if (Test-Path -LiteralPath $ex) { Remove-Item -LiteralPath $ex -Recurse -Force }
     [IO.Compression.ZipFile]::ExtractToDirectory($script:zipPath, $ex)
     $top = @(Get-ChildItem -LiteralPath $ex -Directory)
-    $src = if ($top.Count -eq 1 -and -not (Test-Path -LiteralPath (Join-Path $ex 'bin\winws.exe'))) { $top[0].FullName } else { $ex }
-    if (-not (Test-Path -LiteralPath (Join-Path $src 'bin\winws.exe'))) { throw 'В архиве нет zapret (bin\winws.exe не найден)' }
+    function Has-Winws($d) { (Test-Path -LiteralPath (Join-Path $d 'bin\winws2.exe')) -or (Test-Path -LiteralPath (Join-Path $d 'bin\winws.exe')) }
+    $src = if ($top.Count -eq 1 -and -not (Has-Winws $ex)) { $top[0].FullName } else { $ex }
+    if (-not (Has-Winws $src)) { throw 'В архиве нет zapret (bin\winws2.exe не найден)' }
     $name = Split-Path -Leaf $src
     if ($name -eq 'unz') { $name = 'zapret-discord-youtube' + $(if ($script:dlTag) { '-' + $script:dlTag } else { '' }) }
     New-Item -ItemType Directory -Force -Path $script:dest | Out-Null
