@@ -237,6 +237,7 @@ namespace ZapretCS
                 catch (HttpError ex)
                 {
                     int code = ex.Status;
+                    Log.Write("chat send: HTTP " + code + " " + (ex.Body ?? "").Substring(0, Math.Min(200, (ex.Body ?? "").Length)));
                     if (code == 403)
                     {
                         try { ban = new JavaScriptSerializer().DeserializeObject(ex.Body); } catch { }
@@ -244,7 +245,7 @@ namespace ZapretCS
                     }
                     else err = code == 429 ? "Слишком много сообщений — попробуй позже" : code == 413 || code == 415 ? "Картинка не подошла — попробуй другую" : "Не получилось отправить — проверь интернет";
                 }
-                catch { err = "Не получилось отправить — проверь интернет"; }
+                catch (Exception ex) { Log.Err("chat send", ex); err = "Не получилось отправить — проверь интернет"; }
                 Win.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     fbSending = false;

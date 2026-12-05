@@ -92,7 +92,7 @@ namespace ZapretCS
                 string s = l.Trim();
                 var m = Regex.Match(s, @"^#\s*@group\s+(.+)$");
                 if (m.Success) { cur = m.Groups[1].Value.Trim(); var _ = g[cur]; continue; }
-                if (s.Length == 0 || s.StartsWith("#") || s == ZapretCore.Placeholder) continue;
+                if (s.Length == 0 || s.StartsWith("#") || s == ZapretCore.Placeholder || s == ZapretCore.ServerHost) continue;
                 string grp = cur ?? FindGroupFor(g, s);
                 if (!g[grp].Contains(s)) g[grp].Add(s);
             }
@@ -100,7 +100,7 @@ namespace ZapretCS
         }
         public static void WriteUserGroups(Groups g)
         {
-            var lines = new List<string> { "# Never leave this file empty", ZapretCore.Placeholder };
+            var lines = new List<string> { "# Never leave this file empty", ZapretCore.Placeholder, ZapretCore.ServerHost };
             foreach (var k in g.Keys)
             {
                 if (g[k].Count == 0) continue;

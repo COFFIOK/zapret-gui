@@ -23,6 +23,8 @@ namespace ZapretCS
     {
         public static string Root, Lists, Utils, UserListFile, GameFile, LocalVersion;
         public const string Placeholder = "domain.example.abc";
+        // сервер Zapret (чат, коды, таблица лидеров) на Cloudflare: у части провайдеров его режут, поэтому он всегда в списке обхода
+        public const string ServerHost = "zapret-share.chodaniel07.workers.dev";
 
         // ---- какие версии zapret от Flowseal умеет запускать эта версия Zapret ----
         public const string Repo = "Flowseal/zapret-discord-youtube";
@@ -259,7 +261,18 @@ namespace ZapretCS
             {
                 var f = Path.Combine(Lists, "ipset-exclude-user.txt");
                 if (!File.Exists(f)) File.WriteAllText(f, "203.0.113.113/32\r\n", Encoding.ASCII);
-                if (!File.Exists(UserListFile)) File.WriteAllText(UserListFile, "# Never leave this file empty\r\n" + Placeholder + "\r\n", new UTF8Encoding(false));
+                if (!File.Exists(UserListFile)) File.WriteAllText(UserListFile, "# Never leave this file empty\r\n" + Placeholder + "\r\n" + ServerHost + "\r\n", new UTF8Encoding(false));
+                else
+                {
+                    var lines = File.ReadAllLines(UserListFile, Encoding.UTF8).ToList();
+                    if (!lines.Any(l => l.Trim() == ServerHost))
+                    {
+                        // сразу после служебных строк, до групп «Моих сайтов» — в списке на экране его не видно
+                        int at = lines.FindIndex(l => l.Trim() == Placeholder);
+                        lines.Insert(at >= 0 ? at + 1 : 0, ServerHost);
+                        File.WriteAllText(UserListFile, string.Join("\r\n", lines) + "\r\n", new UTF8Encoding(false));
+                    }
+                }
                 f = Path.Combine(Lists, "list-exclude-user.txt");
                 if (!File.Exists(f)) File.WriteAllText(f, Placeholder + "\r\n", Encoding.ASCII);
             }
