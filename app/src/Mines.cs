@@ -221,7 +221,6 @@ namespace ZapretCS
             var x0 = new float[n]; var y0 = new float[n]; var px = new float[n]; var py = new float[n];
             var vx = new float[n]; var vy = new float[n]; var dl = new float[n]; var x1 = new float[n]; var y1 = new float[n];
             var rd = new float[n];
-            float floor = H - P;
             for (int k = 0; k < n; k++)
             {
                 int sx = list[k] % sw, sy = list[k] / sw;
@@ -241,7 +240,7 @@ namespace ZapretCS
             ov.Children.Add(img);
             SetOp(panel, 0);   // само окно прячем: остаются только его пиксели
 
-            const double fallT = 1.5, holdT = 1.0, backT = 0.95;
+            const double fallT = 1.4, holdT = 1.0, backT = 0.85;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             double last = 0; bool returning = false;
             EventHandler frame = null;
@@ -254,16 +253,14 @@ namespace ZapretCS
                     for (int k = 0; k < n; k++)
                     {
                         if (t < dl[k]) continue;
-                        if (py[k] >= floor && vy[k] == 0) continue;
+                        if (py[k] > H + P) continue;   // уже улетел за нижний край — его не видно
                         vy[k] += g; px[k] += vx[k] * (float)dt; py[k] += vy[k] * (float)dt;
-                        if (px[k] < 0) { px[k] = 0; vx[k] = -vx[k] * 0.4f; }
-                        if (px[k] > W - P) { px[k] = W - P; vx[k] = -vx[k] * 0.4f; }
-                        if (py[k] >= floor) { py[k] = floor - (float)(rnd.NextDouble() * P * 3); vy[k] = 0; vx[k] = 0; }
                     }
                 }
                 else
                 {
-                    if (!returning) { returning = true; for (int k = 0; k < n; k++) { x1[k] = px[k]; y1[k] = py[k]; } }
+                    // обратно пиксели прилетают снизу, из-за края окна
+                    if (!returning) { returning = true; for (int k = 0; k < n; k++) { x1[k] = px[k]; y1[k] = Math.Max(py[k], H + P + (float)(rnd.NextDouble() * 120 * dpi)); } }
                     double rt = t - fallT - holdT;
                     for (int k = 0; k < n; k++)
                     {
