@@ -21,7 +21,7 @@ namespace ZapretCS
 {
     class TestTarget { public string Name, Url, Ping, Group; }
     class SiteResult { public string Name, Group, Ping = "n/a", Diag = ""; public string[] Tokens; public bool IsUrl; }
-    class StratResult { public string Name, File; public bool Failed; public int OK, Total, PingOK, PingTotal; public double Speed; public List<SiteResult> Details = new List<SiteResult>(); }
+    class StratResult { public string Name, File, Ws; public bool Failed; public int OK, Total, PingOK, PingTotal; public double Speed; public List<SiteResult> Details = new List<SiteResult>(); }
     class TestSync
     {
         public volatile int Done; public volatile string Current = "", Phase = ""; public volatile bool Finished, Cancel; public string Error;
@@ -164,7 +164,7 @@ namespace ZapretCS
             foreach (var f in Picked(E<Panel>("StratChips")))
             {
                 string a = ZapretCore.WinwsArgs(System.IO.Path.Combine(ZapretCore.Root, f));
-                if (a != null) strategies.Add(new[] { System.IO.Path.GetFileNameWithoutExtension(f), f, a });
+                if (a != null) strategies.Add(new[] { System.IO.Path.GetFileNameWithoutExtension(f), f, a, ZapretCore.UsesYoutubeWs(System.IO.Path.Combine(ZapretCore.Root, f)) ? "ws" : "" });
             }
             if (strategies.Count == 0 || targets.Count == 0) return;
 
@@ -414,7 +414,40 @@ namespace ZapretCS
                         speed = MeasureSpeed();
                         if (sync.Cancel) break;
                     }
-                    lock (sync.Results) sync.Results.Add(new StratResult { Name = s[0], File = s[1], OK = ok, Total = total, PingOK = pok, PingTotal = ptot, Details = res, Speed = speed });
+                    // подбор режима YouTube WS: перезапускаем стратегию с каждым режимом и проверяем только видеосервер
+                    string ws = null;
+                    var video = res.FirstOrDefault(r => r.Name == "YouTubeVideoServer");
+                    if (s[3] == "ws" && video != null && testVideoNode != null && !sync.Cancel)
+                    {
+                        sync.Phase = "ws";
+                        string cur = ZapretCore.YoutubeWsMode();
+                        int bestOk = video.Tokens.Count(t => t.EndsWith(":OK"));
+                        string[] bestTokens = null; ws = cur;
+                        foreach (var mode in ZapretCore.YoutubeWsModes)
+                        {
+                            if (mode == cur || sync.Cancel || bestOk == 3) continue;
+                            string a = ZapretCore.WinwsArgs(System.IO.Path.Combine(ZapretCore.Root, s[1]), mode);
+                            if (a == null) continue;
+                            KillWinws();
+                            Process.Start(new ProcessStartInfo(ZapretCore.ExePath(System.IO.Path.GetDirectoryName(bin.TrimEnd('\\'))), a) { WorkingDirectory = bin, UseShellExecute = false, CreateNoWindow = true });
+                            for (int i = 0; i < 50 && ZapretCore.Procs().Length == 0; i++) Thread.Sleep(100);
+                            Thread.Sleep(700);
+                            if (ZapretCore.Procs().Length == 0) continue;
+                            var toks = new string[3];
+                            Parallel.For(0, 3, k => { toks[k] = Curl(testVideoNode, k, timeout)[0]; });
+                            int n = toks.Count(t => t.EndsWith(":OK"));
+                            if (n > bestOk) { bestOk = n; bestTokens = toks; ws = mode; }
+                        }
+                        if (bestTokens != null)
+                        {
+                            ok += bestTokens.Count(t => t.EndsWith(":OK")) - video.Tokens.Count(t => t.EndsWith(":OK"));
+                            total += bestTokens.Count(t => !t.Contains("UNSUP")) - video.Tokens.Count(t => !t.Contains("UNSUP"));
+                            video.Tokens = bestTokens; video.Diag = "";
+                        }
+                        if (bestOk == 0) ws = null;   // ни один режим не помог — не трогаем настройку
+                        if (sync.Cancel) break;
+                    }
+                    lock (sync.Results) sync.Results.Add(new StratResult { Name = s[0], File = s[1], OK = ok, Total = total, PingOK = pok, PingTotal = ptot, Details = res, Speed = speed, Ws = ws });
                     sync.Done++;
                 }
             }
@@ -434,7 +467,7 @@ namespace ZapretCS
                 double per = (DateTime.Now - testBegan).TotalSeconds / done; int left = (int)(per * (testTotal - done));
                 eta = left >= 60 ? " · осталось ~" + Math.Round(left / 60.0) + " мин" : " · осталось ~" + left + " с";
             }
-            string phase = sync.Phase == "test" ? "проверяю сайты" : sync.Phase == "retry" ? "перепроверяю" : sync.Phase == "speed" ? "замеряю скорость" : "запускаю";
+            string phase = sync.Phase == "test" ? "проверяю сайты" : sync.Phase == "retry" ? "перепроверяю" : sync.Phase == "speed" ? "замеряю скорость" : sync.Phase == "ws" ? "подбираю YouTube WS" : "запускаю";
             Tb("TestStatus").Text = Translate.T("Стратегия " + Math.Min(done + 1, testTotal) + " из " + testTotal + " · " + sync.Current + " · " + phase + eta);
             lock (sync.Results)
                 while (testShown < sync.Results.Count) { E<Panel>("TestResults").Children.Insert(0, ResultRow(sync.Results[testShown], false, 0)); testShown++; }
@@ -466,14 +499,29 @@ namespace ZapretCS
             track.Child = new Border { CornerRadius = new CornerRadius(0), Background = Theme.B(col), RenderTransformOrigin = new Point(0, 0.5), RenderTransform = sc };
             Grid.SetColumn(track, 1); g.Children.Add(track);
             Anim.D(sc, Anim.SX, ratio, 700, 0, begin: 150);
+            if (!r.Failed && r.Ws != null)
+            {
+                var wb = new Border { Background = Theme.B("#262A33"), Padding = new Thickness(7, 1, 7, 1), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                wb.Child = Txt("YouTube WS: " + r.Ws, 10.5, "#9AA3B5"); nameSp.Children.Add(wb);
+            }
             var txt = Txt(r.Failed ? "не запустилась" : r.OK + "/" + r.Total + " · " + (int)(ratio * 100) + "%" + (r.PingTotal > 0 ? " · ping " + r.PingOK + "/" + r.PingTotal : "") + (r.Speed > 0 ? " · " + SpeedText(r.Speed) : ""), 12, col);
             txt.Width = 235; txt.TextAlignment = TextAlignment.Right;
             Grid.SetColumn(txt, 2); g.Children.Add(txt);
             if (best)
             {
                 var ap = new Button { Style = (Style)Win.FindResource("AccentBtn"), Content = Translate.T("Включить"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(12, 0, 0, 0) };
-                string file = r.File;
-                ap.Click += (s, e) => Safe(() => { CloseOverlay("Test"); SelectByTag(E<ComboBox>("StrategyBox"), file); if (State != "on") StartZapret(); });
+                string file = r.File, ws = r.Ws;
+                ap.Click += (s, e) => Safe(() =>
+                {
+                    CloseOverlay("Test");
+                    bool wsChanged = ws != null && ws != ZapretCore.YoutubeWsMode();
+                    if (wsChanged) { ZapretCore.SetYoutubeWsMode(ws); Toast("YouTube WS: " + ws); }
+                    var curIt = E<ComboBox>("StrategyBox").SelectedItem as ComboBoxItem;
+                    bool same = curIt != null && (string)curIt.Tag == file;
+                    SelectByTag(E<ComboBox>("StrategyBox"), file);
+                    if (State != "on") StartZapret();
+                    else if (wsChanged && same) RestartZapret();
+                });
                 Grid.SetColumn(ap, 3); g.Children.Add(ap);
             }
             b.Child = g;
