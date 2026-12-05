@@ -1227,7 +1227,6 @@
                   <ToggleButton x:Name="MinesLvl0" Style="{StaticResource Chip}" Content="Лёгкий" Margin="0,0,6,0"/>
                   <ToggleButton x:Name="MinesLvl1" Style="{StaticResource Chip}" Content="Средний" Margin="0,0,6,0"/>
                   <ToggleButton x:Name="MinesLvl2" Style="{StaticResource Chip}" Content="Сложный" Margin="0,0,6,0"/>
-                  <Button x:Name="MinesNew" DockPanel.Dock="Right" Style="{StaticResource AccentBtn}" Padding="16,5" Content="Заново"/>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
                     <TextBlock x:Name="MinesLeft" Style="{StaticResource PxText}" FontSize="16" Foreground="#FF5E62" MinWidth="44" Text="010"/>
                     <TextBlock x:Name="MinesTime" Style="{StaticResource PxText}" FontSize="16" Margin="14,0,0,0" MinWidth="60" Text="0.0"/>
@@ -1248,6 +1247,7 @@
                       <StackPanel>
                         <TextBlock x:Name="MinesEndTitle" Style="{StaticResource PxText}" FontSize="18" HorizontalAlignment="Center" Text="Победа"/>
                         <TextBlock x:Name="MinesEndSub" Foreground="#B8BDC9" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" Text="12.3 сек"/>
+                        <Button x:Name="MinesNew" Style="{StaticResource AccentBtn}" Padding="22,6" Margin="0,12,0,0" HorizontalAlignment="Center" Content="Заново"/>
                       </StackPanel>
                     </Border>
                   </Grid>

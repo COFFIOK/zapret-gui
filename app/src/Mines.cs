@@ -180,7 +180,7 @@ namespace ZapretCS
                 mBusy = false;
                 Tb("MinesEndTitle").Text = Translate.T("Мина!");
                 Tb("MinesEndTitle").Foreground = Theme.B("#FF5E62");
-                Tb("MinesEndSub").Text = Translate.T("Нажми «Заново», чтобы сыграть ещё");
+                Tb("MinesEndSub").Text = Translate.T("Не повезло — попробуй ещё раз");
                 El("MinesEnd").Visibility = Visibility.Visible;
             })));
         }
