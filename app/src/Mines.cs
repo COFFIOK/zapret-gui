@@ -30,7 +30,60 @@ namespace ZapretCS
         const string MineGeo = "M4,0h2v2h-2z M2,2h6v6h-6z M0,4h2v2h-2z M8,4h2v2h-2z M4,8h2v2h-2z M1,1h1v1h-1z M8,1h1v1h-1z M1,8h1v1h-1z M8,8h1v1h-1z M3,3h1v1h-1z";
         const string CrossGeo = "M0,0h2v2h-2z M2,2h2v2h-2z M4,4h2v2h-2z M6,6h2v2h-2z M8,8h2v2h-2z M8,0h2v2h-2z M6,2h2v2h-2z M2,6h2v2h-2z M0,8h2v2h-2z";
 
+        // ---- значки за рекорды: id, название, условие, цвет, пиксельная картинка 10×10 ----
+        static readonly string[][] MinesBadgeList =
+        {
+            new[] { "first", "Первая победа", "Выиграй любую партию", "#FFC83D", "M4,0h2v3h4v2h-2v1h1v4h-2v-1h-4v1h-2v-4h1v-1h-2v-2h4z" },
+            new[] { "easy10", "Молния", "Лёгкий быстрее 10 секунд", "#5AA9FF", "M5,0h4l-2,4h3l-6,6l1,-4h-3z" },
+            new[] { "mid60", "Часовщик", "Средний быстрее минуты", "#3DDC97", "M3,0h4v1h2v2h1v4h-1v2h-2v1h-4v-1h-2v-2h-1v-4h1v-2h2z M4,2v4h3v-1h-2v-3z" },
+            new[] { "hard180", "Корона", "Сложный быстрее 3 минут", "#FF5E62", "M0,2h2v3h1v-3h1v-2h2v2h1v3h1v-3h2v8h-10z" },
+            new[] { "all3", "Трилогия", "Победа на всех трёх уровнях", "#B57BFF", "M2,0h6v1h2v3h-2v2h-1v1h-1v1h2v2h-6v-2h2v-1h-1v-1h-1v-2h-2v-3h2z" },
+            new[] { "streak5", "В ударе", "5 побед подряд", "#FF8A3D", "M4,0h2v2h1v1h1v2h1v3h-1v1h-1v1h-4v-1h-1v-1h-1v-3h1v-2h1v-1h1z" },
+            new[] { "wins50", "Ветеран", "50 побед", "#4FD1C5", "M2,0h6l2,3l-5,7l-5,-7z" },
+            new[] { "noflag", "Без флажков", "Средний или сложный без единого флажка", "#E6E8EE", "M3,0h2v9h-2z M5,0h5v2h-1v2h-4z M0,9h8v1h-8z" },
+            new[] { "boom50", "Подрывник", "Подорвись 50 раз", "#8A90A0", "M4,0h2v2h-2z M2,2h6v6h-6z M0,4h2v2h-2z M8,4h2v2h-2z M4,8h2v2h-2z" },
+        };
+        HashSet<string> MinesHave() { return new HashSet<string>((S.Str("minesBadges", "") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)); }
+
+        // выдаёт значки, которых ещё нет: показывает уведомление и звук; возвращает true, если что-то новое
+        bool MinesAward(params string[] ids)
+        {
+            var have = MinesHave(); var got = new List<string>();
+            foreach (var id in ids) if (have.Add(id)) got.Add(id);
+            if (got.Count == 0) return false;
+            S.Set("minesBadges", string.Join(",", have)); S.Save();
+            After(650, () => MinesSound.Badge());
+            foreach (var id in got)
+            {
+                var b = MinesBadgeList.First(x => x[0] == id);
+                Toast(Translate.T("Новый значок") + ": " + Translate.T(b[1]));
+            }
+            MinesBadgesPaint();
+            return true;
+        }
+
+        void MinesBadgesPaint()
+        {
+            var have = MinesHave(); var wrap = E<WrapPanel>("MinesBadges");
+            wrap.Children.Clear();
+            foreach (var b in MinesBadgeList)
+            {
+                bool on = have.Contains(b[0]);
+                var tile = new Border { Width = 26, Height = 26, Margin = new Thickness(0, 0, 4, 4), Background = Theme.B(on ? "#22262F" : "#1E2128"), BorderBrush = on ? Theme.B(b[3]) : Theme.B("#2A2E38"), BorderThickness = new Thickness(1),
+                    ToolTip = Translate.T(b[1]) + " — " + Translate.T(b[2]) + (on ? "" : " (" + Translate.T("ещё нет") + ")") };
+                tile.Child = MinesBadgeIcon(b, 14, on ? b[3] : "#3A3F4C");
+                wrap.Children.Add(tile);
+            }
+        }
+
+        static Path MinesBadgeIcon(string[] b, double size, string color)
+        {
+            var g = Geometry.Parse("F0 " + b[4]);
+            return new Path { Data = g, Fill = Theme.B(color), Width = size, Height = size, Stretch = Stretch.Uniform, SnapsToDevicePixels = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        }
+
         MinesGame mg;
+        bool mFlagUsed;
         int mLvl, mPress = -1;
         Border[] mCells;
         bool mBusy, mShowPts = true;   // mBusy — идёт анимация взрыва
@@ -53,6 +106,13 @@ namespace ZapretCS
             }
             // таблица лидеров сбоку: на сложном уровне по умолчанию скрыта — полю нужна вся ширина
             E<ToggleButton>("MinesSideBtn").Click += (s, e) => Safe(() => MinesSide(E<ToggleButton>("MinesSideBtn").IsChecked == true));
+            MinesSound.On = S.Bool("minesSound");
+            E<ToggleButton>("MinesSoundBtn").Click += (s, e) => Safe(() =>
+            {
+                MinesSound.On = E<ToggleButton>("MinesSoundBtn").IsChecked == true;
+                S.Set("minesSound", MinesSound.On); S.Save();
+                MinesSound.Click();
+            });
             E<ToggleButton>("MinesTabPts").Click += (s, e) => Safe(() => { mShowPts = true; LoadMinesTop(); });
             E<ToggleButton>("MinesTabTime").Click += (s, e) => Safe(() => { mShowPts = false; LoadMinesTop(); });
             var nick = E<TextBox>("MinesNick");
@@ -74,6 +134,8 @@ namespace ZapretCS
             if (nick.Length < 2) nick = S.Str("chatNick", "");
             if (nick.Length < 2) nick = S.Str("lanNick", "");
             E<TextBox>("MinesNick").Text = nick;
+            E<ToggleButton>("MinesSoundBtn").IsChecked = MinesSound.On;
+            MinesBadgesPaint();
             OpenOverlay("Mines");
             if (mg == null) NewMines(Math.Max(0, Math.Min(2, S.Int("minesLvl", 0))));
             else if (mg.Started && !mg.Over) mWatch.Start();
@@ -105,7 +167,7 @@ namespace ZapretCS
             mLvl = lvl;
             int w = MinesLevels[lvl][0], h = MinesLevels[lvl][1];
             mg = new MinesGame(w, h, MinesLevels[lvl][2]);
-            mPress = -1;
+            mPress = -1; mFlagUsed = false;
             for (int i = 0; i < 3; i++) E<ToggleButton>("MinesLvl" + i).IsChecked = i == lvl;
             MinesSide(lvl != 2);
             mWatch.Reset();
@@ -138,8 +200,17 @@ namespace ZapretCS
         {
             if (mBusy || mg.Over) return;
             bool wasStarted = mg.Started;
+            int opened = mg.Opened, flags = mg.Flags;
             a();
             if (!wasStarted && mg.Started) mWatch.Restart();
+            if (mg.Flags > flags) mFlagUsed = true;
+            // звук: флажок, одна клетка или сразу целая область
+            if (!mg.Over)
+            {
+                if (mg.Flags != flags) MinesSound.Flag(mg.Flags > flags);
+                else if (mg.Opened - opened > 1) MinesSound.Open();
+                else if (mg.Opened > opened) MinesSound.Click();
+            }
             PaintAll();
             if (mg.Over) { mWatch.Stop(); if (mg.Won) MinesWin(); else MinesLose(); }
         }
@@ -177,6 +248,8 @@ namespace ZapretCS
         void MinesLose()
         {
             mBusy = true;
+            S.Set("minesStreak", 0); int losses = S.Int("minesLosses", 0) + 1; S.Set("minesLosses", losses); S.Save();
+            if (losses >= 50 && MinesAward("boom50")) SendMinesBadges();
             var boom = Tb("MinesBoom");
             boom.Text = Translate.T("МИНА!");
             Anim.D(boom, Anim.OP, 1, 120, 0);
@@ -186,6 +259,7 @@ namespace ZapretCS
             var blink = new SolidColorBrush(Color.FromRgb(0xFF, 0x5E, 0x62));
             hit.Background = blink;
             blink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromRgb(0x5A, 0x10, 0x14), TimeSpan.FromMilliseconds(110)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3) });
+            After(720, () => Safe(() => { MinesSound.Boom(); }));
             After(720, () => Safe(() => Shatter(hit, () =>
             {
                 mBusy = false;
@@ -355,6 +429,21 @@ namespace ZapretCS
             bool record = best == 0 || ms < best;
             if (record) { S.Set(key, (int)ms); S.Save(); }
             int pts = MinesGame.Points(mLvl, ms);
+            MinesSound.Win();
+            // статистика и значки
+            int wins = S.Int("minesWins", 0) + 1, streak = S.Int("minesStreak", 0) + 1;
+            string lv = S.Str("minesWonLvls", "") ?? "";
+            if (!lv.Contains(mLvl.ToString())) lv += mLvl;
+            S.Set("minesWins", wins); S.Set("minesStreak", streak); S.Set("minesWonLvls", lv); S.Save();
+            var earn = new List<string> { "first" };
+            if (mLvl == 0 && ms < 10000) earn.Add("easy10");
+            if (mLvl == 1 && ms < 60000) earn.Add("mid60");
+            if (mLvl == 2 && ms < 180000) earn.Add("hard180");
+            if (lv.Length >= 3) earn.Add("all3");
+            if (streak >= 5) earn.Add("streak5");
+            if (wins >= 50) earn.Add("wins50");
+            if (mLvl >= 1 && !mFlagUsed) earn.Add("noflag");
+            MinesAward(earn.ToArray());
             Tb("MinesEndTitle").Text = Translate.T(record ? "Новый рекорд!" : "Победа!");
             Tb("MinesEndTitle").Foreground = (Brush)Win.FindResource("Accent");
             Tb("MinesEndSub").Text = MinesSec(ms) + " " + Translate.T("сек") + " · " + pts + " " + Translate.T("очков");
@@ -380,7 +469,7 @@ namespace ZapretCS
             string nick = E<TextBox>("MinesNick").Text.Trim();
             S.Set("minesNick", nick); S.Save();
             if (nick.Length < 2) { Toast("Впиши ник справа — тогда время попадёт в таблицу лидеров"); return; }
-            var body = new Dictionary<string, object> { { "id", InstallId() }, { "nick", nick }, { "level", MinesIds[lvl] }, { "ms", ms } };
+            var body = new Dictionary<string, object> { { "id", InstallId() }, { "nick", nick }, { "level", MinesIds[lvl] }, { "ms", ms }, { "badges", MinesHave().ToArray() } };
             Dictionary<string, object> res = null;
             Background(() => res = ChatPost("/mines/score", body), err =>
             {
@@ -389,6 +478,13 @@ namespace ZapretCS
                 if (res.TryGetValue("rank", out rank) && lvl == mLvl && mg != null && mg.Won) Tb("MinesEndSub").Text += " · " + Translate.T("место") + " " + rank;
                 LoadMinesTop();
             });
+        }
+
+        // значок без нового результата (например, «Подрывник») — отправляем отдельно
+        void SendMinesBadges()
+        {
+            var body = new Dictionary<string, object> { { "id", InstallId() }, { "badges", MinesHave().ToArray() } };
+            Background(() => ChatPost("/mines/badges", body), err => { });
         }
 
         int mTopReq;
@@ -431,6 +527,15 @@ namespace ZapretCS
                     var row = new DockPanel();
                     var v = new TextBlock { Text = val, FontSize = 12, Foreground = medal != null ? Theme.B(medal) : Theme.B("#B8BDC9"), FontWeight = medal != null ? FontWeights.SemiBold : FontWeights.Normal };
                     DockPanel.SetDock(v, Dock.Right); row.Children.Add(v);
+                    // значки игрока — маленькими картинками перед результатом
+                    object bo; string bs = r.TryGetValue("badges", out bo) && bo != null ? Convert.ToString(bo) : "";
+                    var bp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+                    foreach (var b in MinesBadgeList.Where(x => ("," + bs + ",").Contains("," + x[0] + ",")).Reverse().Take(4))
+                    {
+                        var ic = MinesBadgeIcon(b, 10, b[3]); ic.Margin = new Thickness(2, 0, 0, 0); ic.ToolTip = Translate.T(b[1]);
+                        bp.Children.Insert(0, ic);
+                    }
+                    DockPanel.SetDock(bp, Dock.Right); row.Children.Add(bp);
                     row.Children.Add(new TextBlock { Text = place.ToString(), Width = 22, FontSize = 12, Foreground = medal != null ? Theme.B(medal) : Theme.B("#5A6070"), FontWeight = medal != null ? FontWeights.Bold : FontWeights.Normal });
                     row.Children.Add(new TextBlock { Text = nick, FontSize = 12, Foreground = mine ? (Brush)Win.FindResource("Accent") : Theme.B("#E6E8EE"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 0) });
                     var cell = new Border { Child = row, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 0, 3) };
