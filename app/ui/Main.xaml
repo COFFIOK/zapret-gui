@@ -793,9 +793,11 @@
                   </StackPanel>
                   <TextBlock Text="Мои сайты" Style="{StaticResource PxText}" FontSize="22.22" VerticalAlignment="Center" Margin="0,0,0,2"/>
                 </DockPanel>
-                <Grid Grid.Row="1" Margin="0,12,0,10">
+                <StackPanel Grid.Row="1" Margin="0,12,0,10">
+                <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                   </Grid.ColumnDefinitions>
                   <Border Background="#121419" BorderBrush="#2E3340" BorderThickness="2" Height="40" Margin="0,0,0,0">
@@ -808,8 +810,14 @@
                       </Grid>
                     </DockPanel>
                   </Border>
-                  <Button x:Name="AddBtn" Grid.Column="1" Style="{StaticResource AccentBtn}" Content="Добавить" Margin="8,0,0,0" Height="43" VerticalAlignment="Top"/>
+                  <Button x:Name="SiteChkBtn" Grid.Column="1" Style="{StaticResource Btn}" Content="Проверить" Margin="8,0,0,0" Height="43" VerticalAlignment="Top" ToolTip="Открывается ли сайт сейчас"/>
+                  <Button x:Name="AddBtn" Grid.Column="2" Style="{StaticResource AccentBtn}" Content="Добавить" Margin="8,0,0,0" Height="43" VerticalAlignment="Top"/>
                 </Grid>
+                <DockPanel x:Name="SiteChkRes" Margin="2,8,0,0" Visibility="Collapsed">
+                  <Button x:Name="SiteChkFind" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="12,3" FontSize="12" Content="Подобрать стратегию" Visibility="Collapsed"/>
+                  <TextBlock x:Name="SiteChkText" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                </DockPanel>
+                </StackPanel>
                 <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                   <StackPanel x:Name="SitesPanel" Margin="0,0,6,0"/>
                 </ScrollViewer>

@@ -39,6 +39,8 @@ namespace ZapretCS
         List<TestTarget> TestTargets()
         {
             var list = new List<TestTarget>();
+            // «Подобрать стратегию» из «Проверить»: только этот сайт
+            if (testOnly != null) { list.Add(new TestTarget { Name = testOnly, Url = "https://" + testOnly, Ping = testOnly, Group = testOnly }); return list; }
             // сначала — свои группы сайтов из «Мои сайты» (до 20 сайтов из каждой, чтобы тест не затягивался)
             try
             {
@@ -71,7 +73,7 @@ namespace ZapretCS
 
         void WireTest()
         {
-            Btn("TestBtn").Click += (s, e) => Safe(OpenTest);
+            Btn("TestBtn").Click += (s, e) => Safe(() => { if (!testing) testOnly = null; OpenTest(); });
             Btn("TestClose").Click += (s, e) => Safe(() => CloseOverlay("Test"));
             El("TestDim").MouseLeftButtonUp += (s, e) => { if (!testing) CloseOverlay("Test"); };
             Btn("GroupAll").Click += (s, e) => ToggleAllRows(E<Panel>("GroupChips"));
@@ -428,8 +430,8 @@ namespace ZapretCS
             var det = new WrapPanel { Margin = new Thickness(14, 6, 0, 4), Visibility = Visibility.Collapsed };
             foreach (var d in r.Details)
             {
-                bool okAll = true, any = false;
-                foreach (var tk in d.Tokens) if (!tk.Contains("UNSUP")) { any = true; if (!tk.EndsWith(":OK")) okAll = false; }
+                bool okAll = true;
+                foreach (var tk in d.Tokens) if (!tk.Contains("UNSUP") && !tk.EndsWith(":OK")) okAll = false;
                 if (!d.IsUrl) okAll = d.Ping != "Timeout";
                 var pill = new Border { CornerRadius = new CornerRadius(0), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 6), Background = Theme.B(okAll ? "#18302A" : "#3A2328") };
                 string toks = string.Join("  ", d.Tokens.Select(tk => Regex.Replace(Regex.Replace(Regex.Replace(tk, ":OK$", " ✓"), ":(ERR|SSL)$", " ✕"), ":UNSUP$", " –")));
