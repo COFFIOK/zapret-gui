@@ -51,6 +51,8 @@ namespace ZapretCS
                     S.Set("minesLvl", lv); S.Save(); NewMines(lv); if (!mShowPts) LoadMinesTop();
                 });
             }
+            // таблица лидеров сбоку: на сложном уровне по умолчанию скрыта — полю нужна вся ширина
+            E<ToggleButton>("MinesSideBtn").Click += (s, e) => Safe(() => MinesSide(E<ToggleButton>("MinesSideBtn").IsChecked == true));
             E<ToggleButton>("MinesTabPts").Click += (s, e) => Safe(() => { mShowPts = true; LoadMinesTop(); });
             E<ToggleButton>("MinesTabTime").Click += (s, e) => Safe(() => { mShowPts = false; LoadMinesTop(); });
             var nick = E<TextBox>("MinesNick");
@@ -89,6 +91,13 @@ namespace ZapretCS
             CloseOverlay("Mines");
         }
 
+        void MinesSide(bool show)
+        {
+            E<ToggleButton>("MinesSideBtn").IsChecked = show;
+            El("MinesSide").Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            E<ColumnDefinition>("MinesSideCol").Width = show ? new GridLength(230) : new GridLength(0);
+        }
+
         static string MinesSec(long ms) { return (ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture); }
 
         void NewMines(int lvl)
@@ -98,6 +107,7 @@ namespace ZapretCS
             mg = new MinesGame(w, h, MinesLevels[lvl][2]);
             mPress = -1;
             for (int i = 0; i < 3; i++) E<ToggleButton>("MinesLvl" + i).IsChecked = i == lvl;
+            MinesSide(lvl != 2);
             mWatch.Reset();
             El("MinesEnd").Visibility = Visibility.Collapsed;
             SetOp(Tb("MinesBoom"), 0);
@@ -145,7 +155,8 @@ namespace ZapretCS
             {
                 c.Background = Theme.B("#1A1D24"); c.Cursor = mg.Over ? Cursors.Arrow : Cursors.Hand;
                 int n = mg.Cnt[i];
-                c.Child = n == 0 ? null : new TextBlock { Text = n.ToString(), Style = (Style)Win.FindResource("PxText"), FontSize = 16, Foreground = Theme.B(MinesNumColors[n]), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                // цифры жирным обычным шрифтом: пиксельный при уменьшении сливается (3 похожа на B)
+                c.Child = n == 0 ? null : new TextBlock { Text = n.ToString(), FontFamily = new FontFamily("Segoe UI"), FontWeight = FontWeights.Black, FontSize = 19, Foreground = Theme.B(MinesNumColors[n]), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -2, 0, 0) };
                 return;
             }
             c.Cursor = mg.Over ? Cursors.Arrow : Cursors.Hand;
@@ -159,7 +170,7 @@ namespace ZapretCS
 
         static Path MinesIcon(string data, string color)
         {
-            return new Path { Data = Geometry.Parse(data), Fill = Theme.B(color), Width = 12, Height = 12, Stretch = Stretch.Uniform, SnapsToDevicePixels = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            return new Path { Data = Geometry.Parse(data), Fill = Theme.B(color), Width = 15, Height = 15, Stretch = Stretch.Uniform, SnapsToDevicePixels = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         }
 
         // ---- проигрыш: надпись, мина мигает, окно рассыпается на пиксели и собирается обратно ----
