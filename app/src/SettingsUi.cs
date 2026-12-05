@@ -37,6 +37,9 @@ namespace ZapretCS
             SelectByTag(E<ComboBox>("GameBox"), gm);
             if (E<ComboBox>("GameBox").SelectedItem == null) E<ComboBox>("GameBox").SelectedIndex = 0;
             SelectByTag(E<ComboBox>("IpsetBox"), GetIpset());
+            E<FrameworkElement>("YtWsRow").Visibility = ZapretCore.IsV2 ? Visibility.Visible : Visibility.Collapsed;
+            SelectByTag(E<ComboBox>("YtWsBox"), ZapretCore.YoutubeWsMode());
+            if (E<ComboBox>("YtWsBox").SelectedItem == null) E<ComboBox>("YtWsBox").SelectedIndex = 1;
             E<CheckBox>("UpdToggle").IsChecked = File.Exists(UpdFile);
             E<CheckBox>("WinToggle").IsChecked = S.Bool("showWindow");
             // задачи Windows проверяем в фоне: schtasks небыстрый, окно ждать не должно
@@ -59,6 +62,13 @@ namespace ZapretCS
                 string m, t, u; ZapretCore.ReadGame(out m, out t, out u);
                 File.WriteAllText(ZapretCore.GameFile, "mode=" + Tag(E<ComboBox>("GameBox")) + "\r\ntcp=" + t + "\r\nudp=" + u + "\r\n", Encoding.ASCII);
                 Toast("Игровой фильтр: " + ((ComboBoxItem)E<ComboBox>("GameBox").SelectedItem).Content);
+                MarkChanged();
+            });
+            E<ComboBox>("YtWsBox").SelectionChanged += (s, e) => Safe(() =>
+            {
+                if (loading) return;
+                File.WriteAllText(System.IO.Path.Combine(ZapretCore.Utils, "youtube_ws.enabled"), "mode=" + Tag(E<ComboBox>("YtWsBox")) + "\r\n", Encoding.ASCII);
+                Toast("YouTube WS: " + ((ComboBoxItem)E<ComboBox>("YtWsBox").SelectedItem).Content);
                 MarkChanged();
             });
             E<ComboBox>("IpsetBox").SelectionChanged += (s, e) => Safe(() =>
@@ -163,6 +173,7 @@ namespace ZapretCS
         }
         void OpenSettings()
         {
+            FillFallbackBoxes();
             OverlayOpened("Settings");
             El("SettingsOverlay").Visibility = Visibility.Visible;
             Anim.D(A("Dim"), Anim.OP, 1, 260, 0);

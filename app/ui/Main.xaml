@@ -906,6 +906,19 @@
                             <ComboBoxItem Tag="udp">Только UDP</ComboBoxItem>
                           </ComboBox>
                         </Grid>
+                        <Grid x:Name="YtWsRow" Margin="0,0,0,12">
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="YouTube WS" FontSize="13"/>
+                            <TextBlock Text="ускоряет видео YouTube" Foreground="{StaticResource Muted}" FontSize="11"/>
+                          </StackPanel>
+                          <ComboBox x:Name="YtWsBox" Grid.Column="1">
+                            <ComboBoxItem Tag="disabled">Выключен</ComboBoxItem>
+                            <ComboBoxItem Tag="ws-disorder">ws-disorder</ComboBoxItem>
+                            <ComboBoxItem Tag="ws-disorder2">ws-disorder2</ComboBoxItem>
+                            <ComboBoxItem Tag="ws-fake">ws-fake</ComboBoxItem>
+                          </ComboBox>
+                        </Grid>
                         <Grid Margin="0,0,0,12">
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center">
@@ -921,10 +934,31 @@
                         <Grid>
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Показывать окно winws" FontSize="13"/>
+                            <TextBlock Text="Показывать окно zapret" FontSize="13"/>
                             <TextBlock Text="чёрное окно с логом; обычно не нужно" Foreground="{StaticResource Muted}" FontSize="11"/>
                           </StackPanel>
                           <CheckBox x:Name="WinToggle" Grid.Column="1" Style="{StaticResource Toggle}" VerticalAlignment="Center"/>
+                        </Grid>
+                      </StackPanel>
+                    </Border>
+                    <!-- запасные стратегии: включаются сами, если основная перестала работать -->
+                    <Border Style="{StaticResource SetCard}" Margin="0,12,0,0">
+                      <StackPanel>
+                        <Grid Margin="0,0,0,12">
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Запасная стратегия" FontSize="13"/>
+                            <TextBlock Text="если основная не работает" Foreground="{StaticResource Muted}" FontSize="11"/>
+                          </StackPanel>
+                          <ComboBox x:Name="Fallback1Box" Grid.Column="1"/>
+                        </Grid>
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Вторая запасная" FontSize="13"/>
+                            <TextBlock Text="если не помогла первая" Foreground="{StaticResource Muted}" FontSize="11"/>
+                          </StackPanel>
+                          <ComboBox x:Name="Fallback2Box" Grid.Column="1"/>
                         </Grid>
                       </StackPanel>
                     </Border>

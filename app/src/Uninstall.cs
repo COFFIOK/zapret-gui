@@ -119,7 +119,7 @@ namespace ZapretCS
                 try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ZapretGUI", false); } catch (Exception logEx) { Log.Err("uninstall registry", logEx); }
 
                 // zapret снаружи папки Zapret при полном удалении тоже убираем
-                if (!keep && !rootInside && !string.IsNullOrEmpty(root) && Directory.Exists(root) && File.Exists(System.IO.Path.Combine(root, "bin\\winws.exe")))
+                if (!keep && !rootInside && !string.IsNullOrEmpty(root) && Directory.Exists(root) && ZapretCore.HasExe(root))
                     try { Directory.Delete(root, true); } catch (Exception logEx) { Log.Err("uninstall folder", logEx); }
                 UnStatus("Готово, закрываю Zapret…");
             }, err =>

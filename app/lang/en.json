@@ -245,6 +245,8 @@
   "Обновить": "Update",
   "Позже": "Later",
   "Игровой фильтр": "Game filter",
+  "ускоряет видео YouTube": "speeds up YouTube video",
+  "Игровой фильтр, YouTube WS и автообновление": "Game filter, YouTube WS and auto-update",
   "обход для игр (порты 1024+)": "bypass for games (ports 1024+)",
   "IPSet фильтр": "IPSet filter",
   "обход по списку IP-адресов": "bypass by IP list",
@@ -407,9 +409,30 @@
   "ВНЕШНИЙ ВИД": "APPEARANCE",
   "Перезапускаю приложение…": "Restarting the app…",
   "тестовая сборка": "test build",
-  "Удалить Zapret?": "Remove Zapret?"
+  "Удалить Zapret?": "Remove Zapret?",
+  "Запасная стратегия": "Backup strategy",
+  "Вторая запасная": "Second backup",
+  "Запасные стратегии тоже не помогли — запусти тест стратегий": "Backup strategies didn't help either — run the strategy test",
+  "если основная не работает": "if the main one fails",
+  "если не помогла первая": "if the first one fails too"
  },
  "patterns": [
+  [
+   "^(.+?) перестала работать — включил запасную (.+)$",
+   "$1 stopped working — switched to backup $2"
+  ],
+  [
+   "^(.+)  ·  не запустилась$",
+   "$1  ·  failed to start"
+  ],
+  [
+   "^(.*) · ([\\d,]+) МБ/с$",
+   "$1 · $2 MB/s"
+  ],
+  [
+   "^(.*) · (\\d+) КБ/с$",
+   "$1 · $2 KB/s"
+  ],
   [
    "^Обновление до (.+)$",
    "Updating to $1"
