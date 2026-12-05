@@ -188,8 +188,22 @@ namespace ZapretCS
         // свойство, которое держит анимация, обычным присваиванием не поменять — сначала снимаем анимацию
         static void SetOp(UIElement e, double v) { e.BeginAnimation(UIElement.OpacityProperty, null); e.Opacity = v; }
 
+        // снимок элемента ровно по его границам (RenderTargetBitmap.Render(элемент) сдвигает картинку на его отступы)
+        static int[] Snap(FrameworkElement el, int sw, int sh, double dpi)
+        {
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+                dc.DrawRectangle(new VisualBrush(el) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(0, 0, el.ActualWidth, el.ActualHeight));
+            var rtb = new RenderTargetBitmap(sw, sh, 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            var px = new int[sw * sh];
+            rtb.CopyPixels(px, sw * 4, 0);
+            return px;
+        }
+
         // окно рассыпается на мелкие пиксели: снимок окна, каждый пиксель-квадратик летит сам (своя физика),
-        // всё рисуется в одну картинку — так быстро даже для десятков тысяч частиц
+        // всё рисуется в одну картинку — так быстро даже для десятков тысяч частиц.
+        // Картинка лежит точно поверх окна, поэтому в начале и в конце окно не дёргается.
         void Shatter(FrameworkElement from, Action done)
         {
             var panel = E<Grid>("MinesPanel");
@@ -198,15 +212,15 @@ namespace ZapretCS
             if (pw < 10 || ph < 10 || Anim.Eco) { SetOp(Tb("MinesBoom"), 0); done(); return; }
             var ps = PresentationSource.FromVisual(Win);
             double dpi = ps != null ? ps.CompositionTarget.TransformToDevice.M11 : 1;
-            int sw = (int)Math.Ceiling(pw * dpi), sh = (int)Math.Ceiling(ph * dpi);
-            SetOp(Tb("MinesBoom"), 0);   // надпись в снимок не попадает
-            var snap = new RenderTargetBitmap(sw, sh, 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
-            snap.Render(panel);
-            var src = new int[sw * sh];
-            snap.CopyPixels(src, sw * 4, 0);
+            int sw = (int)Math.Round(pw * dpi), sh = (int)Math.Round(ph * dpi);
+            // первый снимок — с надписью «МИНА!» (она разлетается вместе с окном), второй — без неё (из него окно собирается)
+            int[] srcFall = Snap(panel, sw, sh, dpi);
+            SetOp(Tb("MinesBoom"), 0);
+            int[] srcBack = Snap(panel, sw, sh, dpi);
+            int[] src = srcFall;
             Point at = panel.TranslatePoint(new Point(0, 0), ov);
             Point boom = from.TranslatePoint(new Point(from.ActualWidth / 2, from.ActualHeight / 2), panel);
-            int W = (int)Math.Ceiling(ow * dpi), H = (int)Math.Ceiling(oh * dpi);
+            int W = (int)Math.Round(ow * dpi), H = (int)Math.Round(oh * dpi);
             int ox = (int)Math.Round(at.X * dpi), oy = (int)Math.Round(at.Y * dpi);
             double bx = boom.X * dpi, by = boom.Y * dpi;
             int P = Math.Max(3, (int)Math.Round(4 * dpi));   // размер пикселя-частицы
@@ -216,7 +230,7 @@ namespace ZapretCS
             var list = new List<int>();
             for (int y = 0; y < sh; y += P)
                 for (int x = 0; x < sw; x += P)
-                    if (((uint)src[Math.Min(sh - 1, y + P / 2) * sw + Math.Min(sw - 1, x + P / 2)] >> 24) > 8) list.Add(y * sw + x);
+                    if (((uint)srcFall[Math.Min(sh - 1, y + P / 2) * sw + Math.Min(sw - 1, x + P / 2)] >> 24) > 8) list.Add(y * sw + x);
             int n = list.Count;
             var x0 = new float[n]; var y0 = new float[n]; var px = new float[n]; var py = new float[n];
             var vx = new float[n]; var vy = new float[n]; var dl = new float[n]; var x1 = new float[n]; var y1 = new float[n];
@@ -235,49 +249,22 @@ namespace ZapretCS
 
             var wb = new WriteableBitmap(W, H, 96 * dpi, 96 * dpi, PixelFormats.Pbgra32, null);
             var buf = new int[W * H];
-            var img = new Image { Source = wb, Width = ow, Height = oh, Stretch = Stretch.Fill, IsHitTestVisible = true, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            // картинка в точных размерах в пикселях экрана, без растяжения и сглаживания
+            var img = new Image { Source = wb, Width = W / dpi, Height = H / dpi, Stretch = Stretch.None, IsHitTestVisible = true, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, SnapsToDevicePixels = true, UseLayoutRounding = true };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
-            ov.Children.Add(img);
-            SetOp(panel, 0);   // само окно прячем: остаются только его пиксели
 
-            const double fallT = 1.4, holdT = 1.0, backT = 0.85;
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            double last = 0; bool returning = false;
-            EventHandler frame = null;
-            frame = (s, e) =>
+            Action draw = () =>
             {
-                double t = clock.Elapsed.TotalSeconds, dt = Math.Min(0.05, t - last); last = t;
-                if (t < fallT + holdT)
-                {
-                    float g = (float)(2600 * dpi * dt);
-                    for (int k = 0; k < n; k++)
-                    {
-                        if (t < dl[k]) continue;
-                        if (py[k] > H + P) continue;   // уже улетел за нижний край — его не видно
-                        vy[k] += g; px[k] += vx[k] * (float)dt; py[k] += vy[k] * (float)dt;
-                    }
-                }
-                else
-                {
-                    // обратно пиксели прилетают снизу, из-за края окна
-                    if (!returning) { returning = true; for (int k = 0; k < n; k++) { x1[k] = px[k]; y1[k] = Math.Max(py[k], H + P + (float)(rnd.NextDouble() * 120 * dpi)); } }
-                    double rt = t - fallT - holdT;
-                    for (int k = 0; k < n; k++)
-                    {
-                        double q = Math.Max(0, Math.Min(1, (rt - rd[k]) / (backT - 0.47)));
-                        q = q < 0.5 ? 4 * q * q * q : 1 - Math.Pow(-2 * q + 2, 3) / 2;   // плавно в начале и в конце
-                        px[k] = (float)(x1[k] + (x0[k] - x1[k]) * q); py[k] = (float)(y1[k] + (y0[k] - y1[k]) * q);
-                    }
-                }
                 Array.Clear(buf, 0, buf.Length);
                 for (int k = 0; k < n; k++)
                 {
-                    int dx0 = (int)px[k], dy0 = (int)py[k], s0 = list[k];
+                    int dx0 = (int)Math.Round(px[k]), dy0 = (int)Math.Round(py[k]), s0 = list[k];
+                    if (dy0 >= H || dy0 + P <= 0 || dx0 >= W || dx0 + P <= 0) continue;
+                    int sy0 = s0 / sw, sx0 = s0 % sw;
                     for (int yy = 0; yy < P; yy++)
                     {
-                        int ty = dy0 + yy; if (ty < 0 || ty >= H) continue;
-                        int sy = s0 / sw + yy; if (sy >= sh) break;
-                        int srow = sy * sw, drow = ty * W, sx0 = s0 % sw;
+                        int ty = dy0 + yy, sy = sy0 + yy; if (ty < 0 || ty >= H) continue; if (sy >= sh) break;
+                        int srow = sy * sw, drow = ty * W;
                         for (int xx = 0; xx < P; xx++)
                         {
                             int tx = dx0 + xx, sx = sx0 + xx;
@@ -288,12 +275,61 @@ namespace ZapretCS
                     }
                 }
                 wb.WritePixels(new Int32Rect(0, 0, W, H), buf, W * 4, 0);
-                if (t >= fallT + holdT + backT + 0.05)
+            };
+            // первый кадр рисуем до того, как спрятать окно: подмена незаметна
+            draw();
+            ov.Children.Add(img);
+            Win.Dispatcher.BeginInvoke(new Action(() => SetOp(panel, 0)), DispatcherPriority.Render);
+
+            const double fallT = 1.4, holdT = 1.0, backT = 0.85;
+            TimeSpan? t0 = null; double last = 0; bool returning = false, finished = false;
+            EventHandler frame = null;
+            frame = (s, e) =>
+            {
+                // время кадра от WPF — движение ровное, без рывков от долгих кадров
+                var rt0 = ((RenderingEventArgs)e).RenderingTime;
+                if (t0 == null) t0 = rt0;
+                double t = (rt0 - t0.Value).TotalSeconds, dt = Math.Min(1 / 30.0, t - last);
+                if (dt <= 0 && t > 0) return;
+                last = t;
+                if (finished) return;
+                if (t < fallT + holdT)
                 {
-                    System.Windows.Media.CompositionTarget.Rendering -= frame;
+                    float g = (float)(2600 * dpi * dt);
+                    for (int k = 0; k < n; k++)
+                    {
+                        if (t < dl[k] || py[k] > H + P) continue;   // ещё не задело взрывом или уже за нижним краем
+                        vy[k] += g; px[k] += vx[k] * (float)dt; py[k] += vy[k] * (float)dt;
+                    }
+                }
+                else
+                {
+                    // обратно пиксели прилетают снизу, из-за края окна, уже без надписи
+                    if (!returning)
+                    {
+                        returning = true; src = srcBack;
+                        for (int k = 0; k < n; k++) { x1[k] = px[k]; y1[k] = Math.Max(py[k], H + P + (float)(rnd.NextDouble() * 120 * dpi)); }
+                    }
+                    double r = t - fallT - holdT;
+                    for (int k = 0; k < n; k++)
+                    {
+                        double q = Math.Max(0, Math.Min(1, (r - rd[k]) / (backT - 0.47)));
+                        q = 1 - Math.Pow(1 - q, 3);   // быстро взлетают и мягко встают на место
+                        px[k] = (float)(x1[k] + (x0[k] - x1[k]) * q); py[k] = (float)(y1[k] + (y0[k] - y1[k]) * q);
+                    }
+                }
+                draw();
+                if (t >= fallT + holdT + backT)
+                {
+                    finished = true;
+                    // все пиксели на месте: показываем окно и только следующим кадром убираем картинку
                     SetOp(panel, 1);
-                    ov.Children.Remove(img);
-                    done();
+                    Win.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        System.Windows.Media.CompositionTarget.Rendering -= frame;
+                        ov.Children.Remove(img);
+                        done();
+                    }), DispatcherPriority.Background);
                 }
             };
             System.Windows.Media.CompositionTarget.Rendering += frame;
