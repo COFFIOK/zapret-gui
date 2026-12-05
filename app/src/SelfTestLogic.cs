@@ -10,7 +10,8 @@ namespace ZapretCS
 {
     partial class SelfTestRun
     {
-        void Check(bool ok, string what) { if (!ok) Problem("логика", what); }
+        int logicChecks;
+        void Check(bool ok, string what) { logicChecks++; if (!ok) Problem("логика", what); }
 
         public void Logic()
         {

@@ -75,6 +75,7 @@ namespace ZapretCS
         // Редкие окна-панели не строятся при запуске: на их месте пустая заглушка, сама панель
         // разбирается при первом обращении к любому её элементу. Запуск быстрее, памяти меньше.
         static readonly HashSet<string> LazyParts = new HashSet<string> { "Mines", "Lan", "Fb", "Mig", "Uninst" };
+        internal static int LazyCount { get { return LazyParts.Count; } }
         readonly Dictionary<string, string> partXaml = new Dictionary<string, string>();
         readonly Dictionary<string, List<string>> partNames = new Dictionary<string, List<string>>();
         readonly Dictionary<string, string> lazyIndex = new Dictionary<string, string>();
@@ -94,15 +95,36 @@ namespace ZapretCS
             }, RegexOptions.Multiline);
         }
 
+        static List<string> PartNames(string f) { return Regex.Matches(f, "x:Name=\"(\\w+)\"").Cast<Match>().Select(x => x.Groups[1].Value).ToList(); }
+
+        // пустая заглушка на месте панели — с тем же слоем (Panel.ZIndex), что у самой панели
+        internal static string HostFor(string n, string f)
+        {
+            var z = Regex.Match(f, "x:Name=\"" + n + "Overlay\"[^>]*?Panel\\.ZIndex=\"(\\d+)\"");
+            return "<Grid x:Name=\"" + n + "PartHost\" Grid.RowSpan=\"2\"" + (z.Success ? " Panel.ZIndex=\"" + z.Groups[1].Value + "\"" : "") + "/>";
+        }
+
+        // разобрать панель, вставить в заглушку и зарегистрировать её имена в окне (так же делает самопроверка)
+        internal static FrameworkElement ParsePart(Window win, string n, string f, string font)
+        {
+            // ресурсы окна (стили, цвета) находятся, когда панель уже в окне — поэтому DynamicResource
+            string x = Theme.Apply(f).Replace("PXFONT", font).Replace("{StaticResource ", "{DynamicResource ");
+            int at = x.IndexOf("<Grid ", StringComparison.Ordinal);
+            x = x.Substring(0, at) + "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" " + x.Substring(at + 6);
+            var root = (FrameworkElement)XamlReader.Parse(x);
+            ((Grid)win.FindName(n + "PartHost")).Children.Add(root);
+            foreach (var nm in PartNames(f)) { var o = root.FindName(nm); if (o != null && win.FindName(nm) == null) win.RegisterName(nm, o); }
+            return root;
+        }
+
         string LazyHost(string n, string f)
         {
             if (!LazyParts.Contains(n)) return null;
             partXaml[n] = f;
-            var names = Regex.Matches(f, "x:Name=\"(\\w+)\"").Cast<Match>().Select(x => x.Groups[1].Value).ToList();
+            var names = PartNames(f);
             partNames[n] = names;
             foreach (var nm in names) lazyIndex[nm] = n;
-            var z = Regex.Match(f, "x:Name=\"" + n + "Overlay\"[^>]*?Panel\\.ZIndex=\"(\\d+)\"");
-            return "<Grid x:Name=\"" + n + "PartHost\" Grid.RowSpan=\"2\"" + (z.Success ? " Panel.ZIndex=\"" + z.Groups[1].Value + "\"" : "") + "/>";
+            return HostFor(n, f);
         }
 
         // загрузить панель: разобрать разметку, вставить на место заглушки, зарегистрировать имена в окне,
@@ -114,13 +136,7 @@ namespace ZapretCS
             partLoaded.Add(n);
             try
             {
-                // ресурсы окна (стили, цвета) находятся, когда панель уже в окне — поэтому DynamicResource
-                string x = Theme.Apply(f).Replace("PXFONT", fontUri).Replace("{StaticResource ", "{DynamicResource ");
-                int at = x.IndexOf("<Grid ", StringComparison.Ordinal);
-                x = x.Substring(0, at) + "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" " + x.Substring(at + 6);
-                var root = (FrameworkElement)XamlReader.Parse(x);
-                ((Grid)Win.FindName(n + "PartHost")).Children.Add(root);
-                foreach (var nm in partNames[n]) { var o = root.FindName(nm); if (o != null && Win.FindName(nm) == null) Win.RegisterName(nm, o); }
+                var root = ParsePart(Win, n, f, fontUri);
                 Walk(root);
                 Translate.Tree(root);
                 List<Action> wire;
