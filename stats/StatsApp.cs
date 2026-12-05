@@ -595,7 +595,7 @@ namespace ZapretStats
         static readonly Brush KindBug = C.Red, KindIdea = C.Accent, KindOther = MakeBrush("#7AA2FF"), NewBg = MakeBrush("#1B3329");
         static Brush MakeBrush(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
 
-        static UIElement Tag(string text, Brush color, bool filled)
+        new static UIElement Tag(string text, Brush color, bool filled)
         {
             return new Border
             {

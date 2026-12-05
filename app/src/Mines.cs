@@ -479,7 +479,7 @@ namespace ZapretCS
             Dictionary<string, object> res = null;
             Background(() => res = ChatPost("/mines/score", body), err =>
             {
-                if (err != null || res == null) { Toast("Не удалось отправить результат в таблицу лидеров", true); return; }
+                if (err != null || res == null) { Log.Write("mines score: " + (err != null ? err.Message : "пустой ответ")); Toast("Не удалось отправить результат в таблицу лидеров", true); return; }
                 object rank;
                 if (res.TryGetValue("rank", out rank) && lvl == mLvl && mg != null && mg.Won) Tb("MinesEndSub").Text += " · " + Translate.T("место") + " " + rank;
                 LoadMinesTop();
@@ -506,12 +506,13 @@ namespace ZapretCS
             object[] top = null;
             Background(() =>
             {
-                var d = Net.GetJson(ShareServer + "/mines/top?level=" + (pts ? "all" : MinesIds[lvl]));
+                var d = Net.ServerGet("/mines/top?level=" + (pts ? "all" : MinesIds[lvl]));
                 object t; if (d != null && d.TryGetValue("top", out t)) top = t as object[];
             }, err =>
             {
                 if (req != mTopReq) return;
                 list.Children.Clear();
+                if (err != null) Log.Write("mines top: " + err.Message);
                 if (err != null || top == null) { list.Children.Add(new TextBlock { Text = Translate.T("Нет связи с сервером"), Foreground = Theme.B("#5A6070"), FontSize = 11.5 }); return; }
                 if (top.Length == 0) { list.Children.Add(new TextBlock { Text = Translate.T("Пока пусто — стань первым"), Foreground = Theme.B("#5A6070"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap }); return; }
                 string me = E<TextBox>("MinesNick").Text.Trim();

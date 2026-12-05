@@ -158,7 +158,7 @@ namespace ZapretCS
         // ---- сеть ----
         static Dictionary<string, object> ChatPost(string path, Dictionary<string, object> body)
         {
-            return Net.PostJson(ShareServer + path, body);
+            return Net.ServerPost(path, body);
         }
 
         // загрузить новые сообщения (seen — чат открыт, ответы считаются прочитанными)
@@ -237,6 +237,7 @@ namespace ZapretCS
                 catch (HttpError ex)
                 {
                     int code = ex.Status;
+                    Log.Write("chat send: HTTP " + code + " " + (ex.Body ?? "").Substring(0, Math.Min(200, (ex.Body ?? "").Length)));
                     if (code == 403)
                     {
                         try { ban = new JavaScriptSerializer().DeserializeObject(ex.Body); } catch { }
@@ -244,7 +245,7 @@ namespace ZapretCS
                     }
                     else err = code == 429 ? "Слишком много сообщений — попробуй позже" : code == 413 || code == 415 ? "Картинка не подошла — попробуй другую" : "Не получилось отправить — проверь интернет";
                 }
-                catch { err = "Не получилось отправить — проверь интернет"; }
+                catch (Exception ex) { Log.Err("chat send", ex); err = "Не получилось отправить — проверь интернет"; }
                 Win.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     fbSending = false;
@@ -384,19 +385,13 @@ namespace ZapretCS
 
         static string UploadChatImage(string id, byte[] jpg)
         {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-            var req = (HttpWebRequest)WebRequest.Create(ShareServer + "/chat/img?id=" + id);
-            req.Method = "POST"; req.ContentType = "image/jpeg"; req.UserAgent = "ZapretGUI/" + AppVersion; req.Timeout = 60000; req.ReadWriteTimeout = 60000;
-            req.ContentLength = jpg.Length;
-            using (var st = req.GetRequestStream()) st.Write(jpg, 0, jpg.Length);
-            using (var r = req.GetResponse())
-            using (var sr = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
-            {
-                var d = new JavaScriptSerializer().DeserializeObject(sr.ReadToEnd()) as Dictionary<string, object>;
-                object k;
-                if (d == null || !d.TryGetValue("img", out k)) throw new WebException("no img");
-                return Convert.ToString(k);
-            }
+            int st; string rt;
+            string res = Encoding.UTF8.GetString(Net.Call("POST", "/chat/img?id=" + id, jpg, "image/jpeg", 60000, out st, out rt));
+            if (st >= 400) throw new HttpError(st, res);
+            var d = new JavaScriptSerializer().DeserializeObject(res) as Dictionary<string, object>;
+            object k;
+            if (d == null || !d.TryGetValue("img", out k)) throw new WebException("no img");
+            return Convert.ToString(k);
         }
 
         UIElement ChatImageView(string img)
@@ -417,11 +412,9 @@ namespace ZapretCS
                 byte[] data = null;
                 try
                 {
-                    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-                    var req = (HttpWebRequest)WebRequest.Create(ShareServer + "/chat/img/" + img + "?id=" + id);
-                    req.UserAgent = "ZapretGUI/" + AppVersion; req.Timeout = 30000; req.ReadWriteTimeout = 30000;
-                    using (var r = req.GetResponse())
-                    using (var ms = new MemoryStream()) { r.GetResponseStream().CopyTo(ms); data = ms.ToArray(); }
+                    int st; string rt;
+                    var got = Net.Call("GET", "/chat/img/" + img + "?id=" + id, null, null, 30000, out st, out rt);
+                    if (st < 400) data = got;
                 }
                 catch (Exception logEx) { Log.Err("chat image", logEx); }
                 Win.Dispatcher.BeginInvoke(new Action(() =>

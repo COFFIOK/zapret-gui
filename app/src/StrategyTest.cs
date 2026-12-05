@@ -21,7 +21,7 @@ namespace ZapretCS
 {
     class TestTarget { public string Name, Url, Ping, Group; }
     class SiteResult { public string Name, Group, Ping = "n/a", Diag = ""; public string[] Tokens; public bool IsUrl; }
-    class StratResult { public string Name, File; public bool Failed; public int OK, Total, PingOK, PingTotal; public double Speed; public List<SiteResult> Details = new List<SiteResult>(); }
+    class StratResult { public string Name, File, Ws; public bool Failed; public int OK, Total, PingOK, PingTotal; public double Speed; public List<SiteResult> Details = new List<SiteResult>(); }
     class TestSync
     {
         public volatile int Done; public volatile string Current = "", Phase = ""; public volatile bool Finished, Cancel; public string Error;
@@ -156,6 +156,7 @@ namespace ZapretCS
 
         void StartTest()
         {
+            try { var td = System.IO.Path.Combine(GuiDir, "tmp"); Directory.CreateDirectory(td); VideoNodeFile = System.IO.Path.Combine(td, "video-node.txt"); } catch { }
             if (ZapretCore.ServiceState() == "Running") { Toast("zapret работает как служба. Удали службу в «Сервис и диагностика», чтобы тестировать.", true); return; }
             var groups = Picked(E<Panel>("GroupChips"));
             var targets = TestTargets().Where(t => groups.Contains(t.Group)).ToList();
@@ -163,7 +164,7 @@ namespace ZapretCS
             foreach (var f in Picked(E<Panel>("StratChips")))
             {
                 string a = ZapretCore.WinwsArgs(System.IO.Path.Combine(ZapretCore.Root, f));
-                if (a != null) strategies.Add(new[] { System.IO.Path.GetFileNameWithoutExtension(f), f, a });
+                if (a != null) strategies.Add(new[] { System.IO.Path.GetFileNameWithoutExtension(f), f, a, ZapretCore.UsesYoutubeWs(System.IO.Path.Combine(ZapretCore.Root, f)) ? "ws" : "" });
             }
             if (strategies.Count == 0 || targets.Count == 0) return;
 
@@ -262,7 +263,10 @@ namespace ZapretCS
                 int code = RunCurl("-I -s -m " + timeout + " --connect-timeout " + Math.Min(2, timeout) + " -o NUL -w %{http_code} --show-error " + KindArgs[kind] + " \"" + url + "\"", (timeout + 4) * 1000, out o, out err);
                 if (code == int.MinValue) return new[] { label + ":ERR", label + " timeout" };
                 err = err.Trim();
-                if (Regex.IsMatch(err, "Could not resolve host|certificate|self[- ]?signed")) return new[] { label + ":SSL", label + " exit=" + code + " " + err };
+                if (Regex.IsMatch(err, "Could not resolve host")) return new[] { label + ":DNS", label + " exit=" + code + " " + err };
+                if (Regex.IsMatch(err, "certificate|self[- ]?signed")) return new[] { label + ":SSL", label + " exit=" + code + " " + err };
+                // сброс соединения (провайдер оборвал рукопожатие) — это провал, а не «не поддерживается»
+                if (Regex.IsMatch(err, "reset|Recv failure|Send failure|connection was|abort", RegexOptions.IgnoreCase)) return new[] { label + ":ERR", label + " exit=" + code + " " + err };
                 if (code == 35 || Regex.IsMatch(err, "not supported|unsupported|Unknown option|schannel")) return new[] { label + ":UNSUP", "" };
                 if (code == 0) return new[] { label + ":OK", "" };
                 return new[] { label + ":ERR", label + " exit=" + code + " " + err };
@@ -275,24 +279,66 @@ namespace ZapretCS
             catch { return "Timeout"; }
         }
         const string VideoNodeUrl = "video-node";
+        static string testVideoNode, VideoNodeFile;
         // адрес ближайшего видеосервера: redirector.googlevideo.com/report_mapping называет его (sn-xxxx)
         static string VideoNode(int timeout)
         {
             if (abortChecks) return null;
             try
             {
-                string o, err;
-                if (RunCurl("-s -m " + (timeout + 2) + " --connect-timeout " + Math.Min(3, timeout) + " \"https://redirector.googlevideo.com/report_mapping?di=no\"", (timeout + 6) * 1000, out o, out err) == int.MinValue) return null;
-                var m = Regex.Match(o, @"sn-[a-z0-9]+");
-                return m.Success ? "https://rr1---" + m.Value + ".googlevideo.com/generate_204" : null;
+                // https у некоторых провайдеров рвут (сброс соединения), а по http тот же ответ обычно проходит
+                string last = "";
+                foreach (var scheme in new[] { "http", "https" })
+                    for (int attempt = 0; attempt < 2 && !abortChecks; attempt++)
+                    {
+                        string o, err;
+                        int code = RunCurl("-sS -m " + (timeout + 3) + " --connect-timeout " + Math.Max(4, timeout) + " \"" + scheme + "://redirector.googlevideo.com/report_mapping?di=no\"", (timeout + 8) * 1000, out o, out err);
+                        if (code == int.MinValue) return null;
+                        string sn = VideoNodeName(o);
+                        if (sn != null)
+                        {
+                            try { if (VideoNodeFile != null) File.WriteAllText(VideoNodeFile, sn); } catch { }
+                            return "https://rr1---" + sn + ".googlevideo.com/generate_204";
+                        }
+                        last = scheme + " exit=" + code + " " + err.Trim();
+                        if (code == 35 || code == 6) break;   // сброс или нет DNS — повтор не поможет
+                        Thread.Sleep(700);
+                    }
+                // не узнали — берём сервер, найденный в прошлый раз (у провайдера он меняется редко)
+                try
+                {
+                    if (VideoNodeFile != null && File.Exists(VideoNodeFile))
+                    {
+                        string saved = File.ReadAllText(VideoNodeFile).Trim();
+                        if (Regex.IsMatch(saved, "^sn-[a-z0-9-]+$")) { Log.Write("video node: " + last + " → прошлый " + saved); return "https://rr1---" + saved + ".googlevideo.com/generate_204"; }
+                    }
+                }
+                catch { }
+                Log.Write("video node: " + last);
+                return null;
             }
             catch (Exception ex) { Log.Err("video node", ex); return null; }
+        }
+        // report_mapping отвечает «IP => lga25s86 (подсеть)»: это зашифрованное имя видеосервера,
+        // каждая буква заменена по таблице; раньше там бывало и готовое «sn-xxxx»
+        const string SnPlain = "0123456789abcdefghijklmnopqrstuvwxyz", SnCode = "uzpkfa50vqlgb61wrmhc72xsnid83ytoje94";
+        public static string VideoNodeName(string mapping)
+        {
+            if (string.IsNullOrEmpty(mapping)) return null;
+            var m = Regex.Match(mapping, @"\bsn-[a-z0-9-]+");
+            if (m.Success) return m.Value;
+            m = Regex.Match(mapping, @"=>\s*([a-z0-9-]+)");
+            if (!m.Success) return null;
+            var sb = new StringBuilder("sn-");
+            foreach (char c in m.Groups[1].Value) { int i = SnCode.IndexOf(c); sb.Append(i >= 0 ? SnPlain[i] : c); }
+            return sb.ToString();
         }
 
         static List<SiteResult> RunChecks(List<TestTarget> targets, int timeout)
         {
-            // видеосервер узнаём заново при каждой стратегии: без обхода его адрес часто не получить
-            string node = targets.Any(t => t.Url == VideoNodeUrl) ? VideoNode(timeout) : null;
+            // видеосервер узнаём один раз до теста, без обхода: с некоторыми стратегиями ответ redirector обрывается;
+            // если до теста не вышло — пробуем ещё раз уже со стратегией
+            string node = targets.Any(t => t.Url == VideoNodeUrl) ? (testVideoNode ?? VideoNode(timeout)) : null;
             // все проверки идут параллельно (до 32 одновременно)
             var res = targets.Select(t => new SiteResult { Name = t.Name, Group = t.Group, Tokens = new string[3], IsUrl = t.Url != null }).ToList();
             var jobs = new List<Action>();
@@ -303,7 +349,7 @@ namespace ZapretCS
                 {
                     // видеосервер не нашёлся — значит, до него не достучаться
                     for (int k = 0; k < 3; k++) r.Tokens[k] = Kinds[k] + ":ERR";
-                    r.Diag = "не удалось узнать видеосервер (redirector.googlevideo.com/report_mapping)";
+                    r.Diag = "не удалось узнать видеосервер: redirector.googlevideo.com не ответил";
                     continue;
                 }
                 string url = t.Url == VideoNodeUrl ? node : t.Url;
@@ -318,6 +364,13 @@ namespace ZapretCS
         {
             ThreadPool.SetMinThreads(40, 40);
             bool first = true;
+            testVideoNode = null;
+            if (targets.Any(t => t.Url == VideoNodeUrl))
+            {
+                // после остановки winws сеть приходит в себя не сразу
+                KillWinws(); Thread.Sleep(1500);
+                for (int i = 0; i < 2 && testVideoNode == null && !sync.Cancel; i++) { if (i > 0) Thread.Sleep(2000); testVideoNode = VideoNode(timeout); }
+            }
             try
             {
                 foreach (var s in strategies)
@@ -361,7 +414,40 @@ namespace ZapretCS
                         speed = MeasureSpeed();
                         if (sync.Cancel) break;
                     }
-                    lock (sync.Results) sync.Results.Add(new StratResult { Name = s[0], File = s[1], OK = ok, Total = total, PingOK = pok, PingTotal = ptot, Details = res, Speed = speed });
+                    // подбор режима YouTube WS: перезапускаем стратегию с каждым режимом и проверяем только видеосервер
+                    string ws = null;
+                    var video = res.FirstOrDefault(r => r.Name == "YouTubeVideoServer");
+                    if (s[3] == "ws" && video != null && testVideoNode != null && !sync.Cancel)
+                    {
+                        sync.Phase = "ws";
+                        string cur = ZapretCore.YoutubeWsMode();
+                        int bestOk = video.Tokens.Count(t => t.EndsWith(":OK"));
+                        string[] bestTokens = null; ws = cur;
+                        foreach (var mode in ZapretCore.YoutubeWsModes)
+                        {
+                            if (mode == cur || sync.Cancel || bestOk == 3) continue;
+                            string a = ZapretCore.WinwsArgs(System.IO.Path.Combine(ZapretCore.Root, s[1]), mode);
+                            if (a == null) continue;
+                            KillWinws();
+                            Process.Start(new ProcessStartInfo(ZapretCore.ExePath(System.IO.Path.GetDirectoryName(bin.TrimEnd('\\'))), a) { WorkingDirectory = bin, UseShellExecute = false, CreateNoWindow = true });
+                            for (int i = 0; i < 50 && ZapretCore.Procs().Length == 0; i++) Thread.Sleep(100);
+                            Thread.Sleep(700);
+                            if (ZapretCore.Procs().Length == 0) continue;
+                            var toks = new string[3];
+                            Parallel.For(0, 3, k => { toks[k] = Curl(testVideoNode, k, timeout)[0]; });
+                            int n = toks.Count(t => t.EndsWith(":OK"));
+                            if (n > bestOk) { bestOk = n; bestTokens = toks; ws = mode; }
+                        }
+                        if (bestTokens != null)
+                        {
+                            ok += bestTokens.Count(t => t.EndsWith(":OK")) - video.Tokens.Count(t => t.EndsWith(":OK"));
+                            total += bestTokens.Count(t => !t.Contains("UNSUP")) - video.Tokens.Count(t => !t.Contains("UNSUP"));
+                            video.Tokens = bestTokens; video.Diag = "";
+                        }
+                        if (bestOk == 0) ws = null;   // ни один режим не помог — не трогаем настройку
+                        if (sync.Cancel) break;
+                    }
+                    lock (sync.Results) sync.Results.Add(new StratResult { Name = s[0], File = s[1], OK = ok, Total = total, PingOK = pok, PingTotal = ptot, Details = res, Speed = speed, Ws = ws });
                     sync.Done++;
                 }
             }
@@ -381,7 +467,7 @@ namespace ZapretCS
                 double per = (DateTime.Now - testBegan).TotalSeconds / done; int left = (int)(per * (testTotal - done));
                 eta = left >= 60 ? " · осталось ~" + Math.Round(left / 60.0) + " мин" : " · осталось ~" + left + " с";
             }
-            string phase = sync.Phase == "test" ? "проверяю сайты" : sync.Phase == "retry" ? "перепроверяю" : sync.Phase == "speed" ? "замеряю скорость" : "запускаю";
+            string phase = sync.Phase == "test" ? "проверяю сайты" : sync.Phase == "retry" ? "перепроверяю" : sync.Phase == "speed" ? "замеряю скорость" : sync.Phase == "ws" ? "подбираю YouTube WS" : "запускаю";
             Tb("TestStatus").Text = Translate.T("Стратегия " + Math.Min(done + 1, testTotal) + " из " + testTotal + " · " + sync.Current + " · " + phase + eta);
             lock (sync.Results)
                 while (testShown < sync.Results.Count) { E<Panel>("TestResults").Children.Insert(0, ResultRow(sync.Results[testShown], false, 0)); testShown++; }
@@ -405,7 +491,15 @@ namespace ZapretCS
                 var bd = new Border { Background = Theme.B("#3DDC97"), CornerRadius = new CornerRadius(0), Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(10, 0, 0, 0) };
                 var bt = Txt("★ лучшая", 11, "#0F1115"); bt.FontWeight = FontWeights.SemiBold; bd.Child = bt; nameSp.Children.Add(bd);
             }
-            g.Children.Add(nameSp);
+            if (!r.Failed && r.Ws != null)
+            {
+                // режим YouTube WS — второй строкой под названием, чтобы не обрезался
+                var col0 = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                nameSp.VerticalAlignment = VerticalAlignment.Top; col0.Children.Add(nameSp);
+                var wl = Txt("YouTube WS: " + r.Ws, 11, "#9AA3B5"); wl.Margin = new Thickness(rank > 0 ? 22 : 0, 2, 0, 0); col0.Children.Add(wl);
+                g.Children.Add(col0);
+            }
+            else g.Children.Add(nameSp);
             double ratio = r.Total > 0 ? (double)r.OK / r.Total : 0;
             string col = r.Failed ? "#FF5E62" : ratio >= 0.85 ? "#3DDC97" : ratio >= 0.5 ? "#FFB86B" : "#FF5E62";
             var track = new Border { Height = 6, CornerRadius = new CornerRadius(0), Background = Theme.B("#2A2E38"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) };
@@ -419,8 +513,18 @@ namespace ZapretCS
             if (best)
             {
                 var ap = new Button { Style = (Style)Win.FindResource("AccentBtn"), Content = Translate.T("Включить"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(12, 0, 0, 0) };
-                string file = r.File;
-                ap.Click += (s, e) => Safe(() => { CloseOverlay("Test"); SelectByTag(E<ComboBox>("StrategyBox"), file); if (State != "on") StartZapret(); });
+                string file = r.File, ws = r.Ws;
+                ap.Click += (s, e) => Safe(() =>
+                {
+                    CloseOverlay("Test");
+                    bool wsChanged = ws != null && ws != ZapretCore.YoutubeWsMode();
+                    if (wsChanged) { ZapretCore.SetYoutubeWsMode(ws); Toast("YouTube WS: " + ws); }
+                    var curIt = E<ComboBox>("StrategyBox").SelectedItem as ComboBoxItem;
+                    bool same = curIt != null && (string)curIt.Tag == file;
+                    SelectByTag(E<ComboBox>("StrategyBox"), file);
+                    if (State != "on") StartZapret();
+                    else if (wsChanged && same) RestartZapret();
+                });
                 Grid.SetColumn(ap, 3); g.Children.Add(ap);
             }
             b.Child = g;
@@ -428,12 +532,14 @@ namespace ZapretCS
             var det = new WrapPanel { Margin = new Thickness(14, 6, 0, 4), Visibility = Visibility.Collapsed };
             foreach (var d in r.Details)
             {
-                bool okAll = true, any = false;
-                foreach (var tk in d.Tokens) if (!tk.Contains("UNSUP")) { any = true; if (!tk.EndsWith(":OK")) okAll = false; }
+                bool okAll = true;
+                foreach (var tk in d.Tokens) if (!tk.Contains("UNSUP") && !tk.EndsWith(":OK")) okAll = false;
                 if (!d.IsUrl) okAll = d.Ping != "Timeout";
                 var pill = new Border { CornerRadius = new CornerRadius(0), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 6), Background = Theme.B(okAll ? "#18302A" : "#3A2328") };
-                string toks = string.Join("  ", d.Tokens.Select(tk => Regex.Replace(Regex.Replace(Regex.Replace(tk, ":OK$", " ✓"), ":(ERR|SSL)$", " ✕"), ":UNSUP$", " –")));
+                string toks = d.Tokens.Length > 0 && d.Tokens.All(tk => tk.EndsWith(":DNS")) ? Translate.T("адрес не найден (DNS)")
+                    : string.Join("  ", d.Tokens.Select(tk => Regex.Replace(Regex.Replace(Regex.Replace(tk, ":OK$", " ✓"), ":(ERR|SSL|DNS)$", " ✕"), ":UNSUP$", " –")));
                 pill.Child = Txt(d.Name + "  " + toks + (d.Ping != null && d.Ping != "n/a" ? "  · " + d.Ping : ""), 11.5, okAll ? "#7FE8B8" : "#FF8C99");
+                if (d.Diag.Length > 0) pill.ToolTip = d.Diag;
                 det.Children.Add(pill);
             }
             b.MouseLeftButtonUp += (s, e) => { if (det.Visibility == Visibility.Visible) det.Visibility = Visibility.Collapsed; else { det.Visibility = Visibility.Visible; Anim.D(det, Anim.OP, 1, 250, 0); } };

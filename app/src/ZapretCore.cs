@@ -23,6 +23,8 @@ namespace ZapretCS
     {
         public static string Root, Lists, Utils, UserListFile, GameFile, LocalVersion;
         public const string Placeholder = "domain.example.abc";
+        // сервер Zapret (чат, коды, таблица лидеров) на Cloudflare: у части провайдеров его режут, поэтому он всегда в списке обхода
+        public const string ServerHost = "zapret-share.chodaniel07.workers.dev";
 
         // ---- какие версии zapret от Flowseal умеет запускать эта версия Zapret ----
         public const string Repo = "Flowseal/zapret-discord-youtube";
@@ -188,6 +190,11 @@ namespace ZapretCS
 
         // режим «YouTube WS» из zapret 2.x (utils\youtube_ws.enabled, по умолчанию ws-disorder) — как в service.bat
         public static bool IsV2 { get { return !string.IsNullOrEmpty(Root) && File.Exists(Path.Combine(Root, "bin\\winws2.exe")); } }
+        public static bool UsesYoutubeWs(string batPath)
+        {
+            try { return IsV2 && File.ReadAllText(batPath).IndexOf("%YoutubeWS", StringComparison.OrdinalIgnoreCase) >= 0; } catch { return false; }
+        }
+        public static void SetYoutubeWsMode(string mode) { File.WriteAllText(Path.Combine(Utils, "youtube_ws.enabled"), "mode=" + mode + "\r\n", Encoding.ASCII); }
         public static string YoutubeWsMode()
         {
             string mode = null;
@@ -200,10 +207,10 @@ namespace ZapretCS
             catch { return "ws-disorder"; }
             return mode ?? "disabled";
         }
-        static void YoutubeWs(out string options, out string profile)
+        public static readonly string[] YoutubeWsModes = { "ws-disorder", "ws-disorder2", "ws-fake", "disabled" };
+        static void YoutubeWs(string mode, out string options, out string profile)
         {
             options = ""; profile = "";
-            string mode = YoutubeWsMode();
             string actions, extra = null;
             if (mode == "ws-fake") { actions = "--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero"; extra = "--blob=gz:0x00000000"; }
             else if (mode == "ws-disorder") actions = "--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero";
@@ -214,7 +221,9 @@ namespace ZapretCS
         }
 
         // ---- командная строка winws из батника (как это сделал бы cmd) ----
-        public static string WinwsArgs(string batPath)
+        public static string WinwsArgs(string batPath) { return WinwsArgs(batPath, null); }
+        // wsMode — режим YouTube WS вместо сохранённого (для подбора в тесте стратегий)
+        public static string WinwsArgs(string batPath, string wsMode)
         {
             string buf = null;
             foreach (var l in File.ReadAllLines(batPath))
@@ -234,7 +243,7 @@ namespace ZapretCS
             string mode, tcp, udp; ReadGame(out mode, out tcp, out udp);
             string t = "12", u = "12";
             if (mode == "all") { t = tcp; u = udp; } else if (mode == "tcp") t = tcp; else if (mode == "udp") u = udp;
-            string ytOpt, ytProf; YoutubeWs(out ytOpt, out ytProf);
+            string ytOpt, ytProf; YoutubeWs(wsMode ?? YoutubeWsMode(), out ytOpt, out ytProf);
             var vars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
                 { "BIN", Root + "\\bin\\" }, { "LISTS", Lists + "\\" }, { "LUA", Root + "\\lua\\" }, { "YoutubeWSOptions", ytOpt }, { "YoutubeWSProfile", ytProf }, { "GameFilterTCP", t }, { "GameFilterUDP", u }, { "GameFilter", mode == "udp" ? u : t }
             };
@@ -259,7 +268,18 @@ namespace ZapretCS
             {
                 var f = Path.Combine(Lists, "ipset-exclude-user.txt");
                 if (!File.Exists(f)) File.WriteAllText(f, "203.0.113.113/32\r\n", Encoding.ASCII);
-                if (!File.Exists(UserListFile)) File.WriteAllText(UserListFile, "# Never leave this file empty\r\n" + Placeholder + "\r\n", new UTF8Encoding(false));
+                if (!File.Exists(UserListFile)) File.WriteAllText(UserListFile, "# Never leave this file empty\r\n" + Placeholder + "\r\n" + ServerHost + "\r\n", new UTF8Encoding(false));
+                else
+                {
+                    var lines = File.ReadAllLines(UserListFile, Encoding.UTF8).ToList();
+                    if (!lines.Any(l => l.Trim() == ServerHost))
+                    {
+                        // сразу после служебных строк, до групп «Моих сайтов» — в списке на экране его не видно
+                        int at = lines.FindIndex(l => l.Trim() == Placeholder);
+                        lines.Insert(at >= 0 ? at + 1 : 0, ServerHost);
+                        File.WriteAllText(UserListFile, string.Join("\r\n", lines) + "\r\n", new UTF8Encoding(false));
+                    }
+                }
                 f = Path.Combine(Lists, "list-exclude-user.txt");
                 if (!File.Exists(f)) File.WriteAllText(f, Placeholder + "\r\n", Encoding.ASCII);
             }

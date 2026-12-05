@@ -39,7 +39,7 @@ namespace ZapretCS
         long visAt;
         DateTime deadline;
         bool hiddenStart, loading = true;
-        DispatcherTimer timer, toastTimer, showTimer;
+        DispatcherTimer timer, toastTimer;
         BitmapDecoder icoDec;
         int folderCount;
 

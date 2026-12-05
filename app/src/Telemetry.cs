@@ -70,7 +70,7 @@ namespace ZapretCS
                 bool ok = false;
                 try
                 {
-                    int st; Net.Send("POST", ShareServer + "/t/ping", json, 15000, out st);
+                    int st; Net.ServerSend("POST", "/t/ping", json, 15000, out st);
                     ok = st < 400;
                 }
                 catch { }   // нет сети — попробуем при следующем запуске

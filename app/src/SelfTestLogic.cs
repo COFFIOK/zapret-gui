@@ -21,6 +21,14 @@ namespace ZapretCS
             try { LogicFolders(tmp); } catch (Exception ex) { Problem("логика", "папки и стратегии: " + ex); }
             finally { try { Directory.Delete(tmp, true); } catch { } }
             try { LogicMines(); } catch (Exception ex) { Problem("логика", "сапёр: " + ex.Message); }
+            try
+            {
+                Check(MainUi.VideoNodeName("82.109.157.34 => lga25s86 (82.109.157.0/24)") == "sn-ab5l6nrd", "видеосервер YouTube из нового ответа report_mapping");
+                Check(MainUi.VideoNodeName("82.109.157.34 => lclgaa-ah (82.109.157.0/24)") == "sn-ajab55-5i", "видеосервер YouTube у провайдера (с дефисом)");
+                Check(MainUi.VideoNodeName("1.2.3.4 => sn-4g5e6nzz (1.2.3.0/24)") == "sn-4g5e6nzz", "видеосервер YouTube из старого ответа report_mapping");
+                Check(MainUi.VideoNodeName("") == null && MainUi.VideoNodeName("error") == null, "пустой ответ report_mapping");
+            }
+            catch (Exception ex) { Problem("логика", "видеосервер: " + ex.Message); }
             lang = was;
         }
 
@@ -74,6 +82,13 @@ namespace ZapretCS
             Touch(Path.Combine(z2, "utils\\youtube_ws.enabled"), "mode=disabled\r\n");
             string a2off = ZapretCore.WinwsArgs(Path.Combine(z2, "general (ALT).bat"));
             Check(a2off != null && !a2off.Contains("GooglevideoWS") && !a2off.Contains("%"), "выключенный YouTube WS всё равно в командной строке");
+            // подбор YouTube WS в тесте: режим подменяется без записи в настройки
+            string bAlt = Path.Combine(z2, "general (ALT).bat");
+            Check(ZapretCore.UsesYoutubeWs(bAlt), "стратегия zapret 2.x должна поддерживать YouTube WS");
+            string aFake = ZapretCore.WinwsArgs(bAlt, "ws-fake"), aDis2 = ZapretCore.WinwsArgs(bAlt, "ws-disorder2");
+            Check(aFake != null && aFake.Contains("GooglevideoWS") && aFake.Contains("blob=gz"), "режим ws-fake для теста не попал в командную строку");
+            Check(aDis2 != null && aDis2.Contains("endhost-3") && !aDis2.Contains("blob=gz"), "режим ws-disorder2 для теста не попал в командную строку");
+            Check(ZapretCore.YoutubeWsMode() == "disabled", "подбор режима в тесте не должен менять сохранённую настройку");
             Touch(Path.Combine(z2, "utils\\game_filter.enabled"), "mode=all\r\ntcp=1024-65535\r\nudp=1024-65535\r\n");
             string a2g = ZapretCore.WinwsArgs(Path.Combine(z2, "general (ALT).bat"));
             Check(a2g != null && a2g.Contains("1024-65535") && !a2g.Contains("%"), "игровой фильтр не попал в командную строку");
