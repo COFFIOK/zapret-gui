@@ -23,7 +23,7 @@ namespace ZapretCS
         public const string UpdateRepo = "COFFIOK/zapret-gui";
         // что нового в этой версии (показывается после обновления)
         static readonly string[] WhatsNew = {
-            "Бета «Игровая сеть»: проверка связи с другом — пинг, потери и скорость"
+            "Добавлен сапёр в тест стратегий"
         };
         string UpdFlag { get { return System.IO.Path.Combine(GuiDir, "updated.flag"); } }
         bool updDoneShown;
