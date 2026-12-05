@@ -107,9 +107,9 @@ namespace ZapretCS
             // таблица лидеров сбоку: на сложном уровне по умолчанию скрыта — полю нужна вся ширина
             E<ToggleButton>("MinesSideBtn").Click += (s, e) => Safe(() => MinesSide(E<ToggleButton>("MinesSideBtn").IsChecked == true));
             MinesSound.On = S.Raw("minesSound") == null || S.Bool("minesSound");   // звук включён, пока его не выключили
-            E<ToggleButton>("MinesSoundBtn").Click += (s, e) => Safe(() =>
+            E<CheckBox>("MinesSoundBtn").Click += (s, e) => Safe(() =>
             {
-                MinesSound.On = E<ToggleButton>("MinesSoundBtn").IsChecked == true;
+                MinesSound.On = E<CheckBox>("MinesSoundBtn").IsChecked == true;
                 S.Set("minesSound", MinesSound.On); S.Save();
                 MinesSound.Click();
             });
@@ -134,7 +134,7 @@ namespace ZapretCS
             if (nick.Length < 2) nick = S.Str("chatNick", "");
             if (nick.Length < 2) nick = S.Str("lanNick", "");
             E<TextBox>("MinesNick").Text = nick;
-            E<ToggleButton>("MinesSoundBtn").IsChecked = MinesSound.On;
+            E<CheckBox>("MinesSoundBtn").IsChecked = MinesSound.On;
             MinesBadgesPaint();
             OpenOverlay("Mines");
             if (mg == null) NewMines(Math.Max(0, Math.Min(2, S.Int("minesLvl", 0))));

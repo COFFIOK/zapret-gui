@@ -1227,8 +1227,9 @@
                   <ToggleButton x:Name="MinesLvl0" Style="{StaticResource Chip}" Content="Лёгкий" Margin="0,0,6,0"/>
                   <ToggleButton x:Name="MinesLvl1" Style="{StaticResource Chip}" Content="Средний" Margin="0,0,6,0"/>
                   <ToggleButton x:Name="MinesLvl2" Style="{StaticResource Chip}" Content="Сложный" Margin="0,0,6,0"/>
-                  <ToggleButton x:Name="MinesSideBtn" Style="{StaticResource Chip}" Content="Лидеры" Margin="12,0,6,0"/>
-                  <ToggleButton x:Name="MinesSoundBtn" Style="{StaticResource Chip}" Content="Звук"/>
+                  <ToggleButton x:Name="MinesSideBtn" Style="{StaticResource Chip}" Content="Лидеры" Margin="12,0,16,0"/>
+                  <TextBlock Text="Звук" Foreground="#8A90A0" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <CheckBox x:Name="MinesSoundBtn" Style="{StaticResource Toggle}" VerticalAlignment="Center"/>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
                     <TextBlock x:Name="MinesLeft" Style="{StaticResource PxText}" FontSize="16" Foreground="#FF5E62" MinWidth="44" Text="010"/>
                     <TextBlock x:Name="MinesTime" Style="{StaticResource PxText}" FontSize="16" Margin="14,0,0,0" MinWidth="60" Text="0.0"/>
