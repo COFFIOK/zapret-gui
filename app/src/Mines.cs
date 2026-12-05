@@ -506,7 +506,7 @@ namespace ZapretCS
             object[] top = null;
             Background(() =>
             {
-                var d = Net.GetJson(ShareServer + "/mines/top?level=" + (pts ? "all" : MinesIds[lvl]));
+                var d = Net.ServerGet("/mines/top?level=" + (pts ? "all" : MinesIds[lvl]));
                 object t; if (d != null && d.TryGetValue("top", out t)) top = t as object[];
             }, err =>
             {

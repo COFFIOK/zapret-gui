@@ -11,6 +11,7 @@
 //   POST /chat/reply, /chat/set, /chat/ban                            ->  ответить / закрыть, удалить чат / заблокировать
 //   POST /chat/img?id=, GET /chat/img/КЛЮЧ?id=                        ->  картинки в чате (хранятся 120 дней в KV)
 //   POST /mines/score, GET /mines/top?level=                          ->  сапёр в тесте стратегий: таблица лидеров
+//   любой из адресов выше можно вызвать и через запасной вход в Yandex Cloud (server/yandex-relay) — для тех, у кого Cloudflare режут
 //   GET  /stats.json                                                  ->  то же в JSON (для приложения Zapret Stats)
 //   Все запросы автора (кроме формы /stats) — с заголовком X-Zapret-Key: СЕКРЕТ
 // IP-адреса нигде не сохраняются.
@@ -45,8 +46,17 @@ function clean(body) {
 }
 
 // не больше 10 новых кодов в минуту с одного адреса — чтобы никто не забил хранилище мусором
+// адрес пользователя. Запросы через запасной вход (Yandex Cloud, server/yandex-relay) приходят с адреса Яндекса,
+// поэтому настоящий адрес передаётся в x-relay-ip — верим ему только вместе с секретом RELAY_KEY (Settings → Variables)
+let ENV = null;   // переменные воркера (одни и те же для всех запросов)
+function clientIp(req) {
+  const env = ENV;
+  const relay = req.headers.get('x-relay-key');
+  if (env && env.RELAY_KEY && relay && relay === env.RELAY_KEY) return req.headers.get('x-relay-ip') || 'relay';
+  return req.headers.get('cf-connecting-ip') || 'x';
+}
 async function tooMany(req, kind = 's', limit = 10) {
-  const ip = req.headers.get('cf-connecting-ip') || 'x';
+  const ip = clientIp(req);
   const key = new Request('https://rl.local/' + kind + '/' + encodeURIComponent(ip) + '/' + Math.floor(Date.now() / 60000));
   const cache = caches.default;
   const hit = await cache.match(key);
@@ -509,6 +519,7 @@ ${box('Свои сайты', `<p>в среднем <b>${d.sites.avg}</b> · ма
 
 export default {
   async fetch(req, env) {
+    ENV = env;
     const url = new URL(req.url);
 
     if (req.method === 'POST' && url.pathname === '/s') {

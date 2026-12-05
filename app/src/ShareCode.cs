@@ -17,7 +17,7 @@ namespace ZapretCS
 {
     partial class MainUi
     {
-        const string ShareServer = "https://zapret-share.chodaniel07.workers.dev";
+        const string ShareServer = Net.Server;
         static readonly Regex CodeRx = new Regex(@"^\s*([A-HJKMNP-Z2-9]{3})[\s-]?([A-HJKMNP-Z2-9]{3})\s*$", RegexOptions.IgnoreCase);
         bool shareBusy;
 
@@ -41,7 +41,7 @@ namespace ZapretCS
         // ---- сеть (в фоновом потоке) ----
         static string Http(string method, string path, string body, out int status)
         {
-            return Net.Send(method, ShareServer + path, body, 12000, out status);
+            return Net.ServerSend(method, path, body, 12000, out status);
         }
 
         void InBackground(Action work)

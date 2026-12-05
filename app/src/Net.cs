@@ -26,16 +26,22 @@ namespace ZapretCS
 
         static string Agent { get { return "ZapretGUI/" + MainUi.AppVersion; } }
 
-        // запрос с телом в JSON (или без тела); status — код ответа, ошибки HTTP не бросают исключение
-        public static string Send(string method, string url, string json, int timeoutMs, out int status)
+        // ---- сервер Zapret: основной адрес (Cloudflare) и запасной вход (Yandex Cloud) ----
+        // У части провайдеров Cloudflare режут: соединение обрывается или висит. Тогда тот же запрос
+        // идёт через запасной вход, и следующие 15 минут — сразу через него, без ожидания.
+        public const string Server = "https://zapret-share.chodaniel07.workers.dev";
+        public const string Relay = "";   // https://functions.yandexcloud.net/<id> — пусто, пока запасного входа нет
+        static DateTime relayUntil = DateTime.MinValue;
+
+        // один запрос: тело и тип ответа; ошибки HTTP не бросают исключение, нет связи — WebException
+        static byte[] Once(string method, string url, byte[] body, string type, int timeoutMs, out int status, out string respType)
         {
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.Method = method; req.UserAgent = Agent; req.Timeout = timeoutMs; req.ReadWriteTimeout = timeoutMs; req.KeepAlive = true;
-            if (json != null)
+            if (body != null)
             {
-                var data = Encoding.UTF8.GetBytes(json);
-                req.ContentType = "application/json; charset=utf-8"; req.ContentLength = data.Length;
-                using (var s = req.GetRequestStream()) s.Write(data, 0, data.Length);
+                req.ContentType = type; req.ContentLength = body.Length;
+                using (var s = req.GetRequestStream()) s.Write(body, 0, body.Length);
             }
             HttpWebResponse resp;
             try { resp = (HttpWebResponse)req.GetResponse(); }
@@ -45,17 +51,51 @@ namespace ZapretCS
                 if (resp == null) throw;
             }
             using (resp)
-            using (var r = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+            using (var ms = new MemoryStream())
             {
-                status = (int)resp.StatusCode;
-                return r.ReadToEnd();
+                resp.GetResponseStream().CopyTo(ms);
+                status = (int)resp.StatusCode; respType = resp.ContentType ?? "";
+                return ms.ToArray();
             }
         }
 
-        // POST JSON → ответ как словарь; ошибка HTTP — исключение (как раньше у ChatPost)
-        public static Dictionary<string, object> PostJson(string url, Dictionary<string, object> body, int timeoutMs = 15000)
+        static string ViaRelay(string path) { return Relay + "?p=" + Uri.EscapeDataString(path); }
+
+        // запрос к серверу Zapret по пути (например "/chat/send"); сам переходит на запасной вход, если основной не отвечает
+        public static byte[] Call(string method, string path, byte[] body, string type, int timeoutMs, out int status, out string respType)
         {
-            int st; string res = Send("POST", url, new JavaScriptSerializer().Serialize(body), timeoutMs, out st);
+            bool relayFirst = Relay.Length > 0 && DateTime.UtcNow < relayUntil;
+            try { return Once(method, relayFirst ? ViaRelay(path) : Server + path, body, type, timeoutMs, out status, out respType); }
+            catch (WebException ex)
+            {
+                if (Relay.Length == 0) throw;
+                // не ответил тот адрес, что пробовали первым, — пробуем другой
+                relayUntil = relayFirst ? DateTime.MinValue : DateTime.UtcNow.AddMinutes(15);
+                Log.Write("server: " + (relayFirst ? "запасной вход" : "Cloudflare") + " не отвечает (" + ex.Status + "), пробую " + (relayFirst ? "основной адрес" : "запасной вход"));
+                return Once(method, relayFirst ? Server + path : ViaRelay(path), body, type, timeoutMs, out status, out respType);
+            }
+        }
+
+        // запрос к серверу с JSON (или без тела) → текст ответа и код
+        public static string ServerSend(string method, string path, string json, int timeoutMs, out int status)
+        {
+            string rt;
+            var res = Call(method, path, json == null ? null : Encoding.UTF8.GetBytes(json), "application/json; charset=utf-8", timeoutMs, out status, out rt);
+            return Encoding.UTF8.GetString(res);
+        }
+
+        // POST JSON на сервер → ответ как словарь; ошибка HTTP — исключение
+        public static Dictionary<string, object> ServerPost(string path, Dictionary<string, object> body, int timeoutMs = 15000)
+        {
+            int st; string res = ServerSend("POST", path, new JavaScriptSerializer().Serialize(body), timeoutMs, out st);
+            if (st >= 400) throw new HttpError(st, res);
+            return new JavaScriptSerializer().DeserializeObject(res) as Dictionary<string, object>;
+        }
+
+        // GET с сервера → ответ как словарь; ошибка HTTP — исключение
+        public static Dictionary<string, object> ServerGet(string path, int timeoutMs = 15000)
+        {
+            int st; string res = ServerSend("GET", path, null, timeoutMs, out st);
             if (st >= 400) throw new HttpError(st, res);
             return new JavaScriptSerializer().DeserializeObject(res) as Dictionary<string, object>;
         }
@@ -78,12 +118,5 @@ namespace ZapretCS
             }
         }
 
-        // GET → ответ как словарь; ошибка HTTP — исключение
-        public static Dictionary<string, object> GetJson(string url, int timeoutMs = 15000)
-        {
-            int st; string res = Send("GET", url, null, timeoutMs, out st);
-            if (st >= 400) throw new HttpError(st, res);
-            return new JavaScriptSerializer().DeserializeObject(res) as Dictionary<string, object>;
-        }
     }
 }
