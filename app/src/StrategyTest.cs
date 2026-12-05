@@ -39,8 +39,6 @@ namespace ZapretCS
         List<TestTarget> TestTargets()
         {
             var list = new List<TestTarget>();
-            // «Подобрать стратегию» из «Проверить»: только этот сайт
-            if (testOnly != null) { list.Add(new TestTarget { Name = testOnly, Url = "https://" + testOnly, Ping = testOnly, Group = testOnly }); return list; }
             // сначала — свои группы сайтов из «Мои сайты» (до 20 сайтов из каждой, чтобы тест не затягивался)
             try
             {
@@ -73,7 +71,7 @@ namespace ZapretCS
 
         void WireTest()
         {
-            Btn("TestBtn").Click += (s, e) => Safe(() => { if (!testing) testOnly = null; OpenTest(); });
+            Btn("TestBtn").Click += (s, e) => Safe(OpenTest);
             Btn("TestClose").Click += (s, e) => Safe(() => CloseOverlay("Test"));
             El("TestDim").MouseLeftButtonUp += (s, e) => { if (!testing) CloseOverlay("Test"); };
             Btn("GroupAll").Click += (s, e) => ToggleAllRows(E<Panel>("GroupChips"));

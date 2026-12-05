@@ -621,129 +621,20 @@ namespace ZapretDevTool
             return -1;
         }
 
-        // ---------- релиз на GitHub в один клик: свой токен GitHub, зашифрованный для этого пользователя Windows ----------
-        static string TokenFile { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZapretDev", "github.token"); } }
-        static string LoadToken()
-        {
-            try { return File.Exists(TokenFile) ? Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(TokenFile), null, DataProtectionScope.CurrentUser)) : null; }
-            catch { return null; }
-        }
-        static void SaveToken(string t)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(TokenFile));
-            File.WriteAllBytes(TokenFile, ProtectedData.Protect(Encoding.UTF8.GetBytes(t), null, DataProtectionScope.CurrentUser));
-        }
-
-        // окно «вставь токен»: одно поле и короткая подсказка, где его взять
-        string AskToken()
-        {
-            var w = new Window { Title = "Zapret Dev — токен GitHub", Width = 520, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = owner, Background = new SolidColorBrush(Color.FromRgb(0x17, 0x1A, 0x21)) };
-            var sp = new StackPanel { Margin = new Thickness(20) };
-            var fg = new SolidColorBrush(Color.FromRgb(0xE6, 0xE8, 0xEE));
-            sp.Children.Add(new TextBlock { Foreground = fg, TextWrapping = TextWrapping.Wrap, FontSize = 13, Text =
-                "Чтобы выкладывать релизы одной кнопкой, нужен токен GitHub (один раз).\n\n" +
-                "1. Открой github.com → Settings → Developer settings → Fine-grained tokens → Generate new token.\n" +
-                "2. Repository access: Only select repositories → " + Repo + ".\n" +
-                "3. Permissions → Repository → Contents: Read and write.\n" +
-                "4. Создай токен и вставь его сюда. Он хранится только на этом компьютере, в зашифрованном виде." });
-            var open = new Button { Content = "Открыть страницу создания токена", Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(10, 5, 10, 5), HorizontalAlignment = HorizontalAlignment.Left };
-            open.Click += (s, e) => Open("https://github.com/settings/personal-access-tokens/new");
-            sp.Children.Add(open);
-            var box = new PasswordBox { Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(6, 4, 6, 4) };
-            sp.Children.Add(box);
-            var ok = new Button { Content = "Сохранить", IsDefault = true, Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(16, 5, 16, 5), HorizontalAlignment = HorizontalAlignment.Right };
-            string res = null;
-            ok.Click += (s, e) => { res = box.Password.Trim(); w.Close(); };
-            sp.Children.Add(ok);
-            w.Content = sp;
-            w.ShowDialog();
-            return string.IsNullOrEmpty(res) ? null : res;
-        }
-
-        static HttpWebRequest Gh(string method, string url, string token)
-        {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-            var r = (HttpWebRequest)WebRequest.Create(url);
-            r.Method = method; r.UserAgent = "ZapretDev"; r.Accept = "application/vnd.github+json";
-            r.Headers["Authorization"] = "Bearer " + token; r.Headers["X-GitHub-Api-Version"] = "2022-11-28";
-            r.Timeout = 120000; r.ReadWriteTimeout = 300000;
-            return r;
-        }
-        static string GhSend(HttpWebRequest r, byte[] body, string type, out int status)
-        {
-            if (body != null) { r.ContentType = type; r.ContentLength = body.Length; using (var s = r.GetRequestStream()) s.Write(body, 0, body.Length); }
-            HttpWebResponse resp;
-            try { resp = (HttpWebResponse)r.GetResponse(); }
-            catch (WebException ex) { resp = ex.Response as HttpWebResponse; if (resp == null) throw; }
-            using (resp) using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) { status = (int)resp.StatusCode; return sr.ReadToEnd(); }
-        }
-
-        string ReleaseNotesBody(string v)
-        {
-            string nf = NotesFile(v, false);
-            if (!File.Exists(nf)) return "";
-            var lines = File.ReadAllLines(nf, Encoding.UTF8).ToList();
-            if (lines.Count > 0 && lines[0].StartsWith("# ")) lines.RemoveAt(0);
-            return string.Join("\n", lines).Trim();
-        }
-
-        // «Новый релиз на GitHub»: есть токен — создаём релиз и загружаем ZapretSetup.exe сами; нет — как раньше, через браузер
         void OpenGitHubRelease()
         {
             string v = lastBuiltVersion ?? verBox.Text.Trim();
-            string exe = P("release\\ZapretSetup.exe");
-            if (busy) { Log("Подожди — идёт другая операция."); return; }
-            if (!File.Exists(exe)) { Log("Свежей сборки нет — нажми «Собрать релиз»."); return; }
-            string token = LoadToken();
-            if (token == null)
+            string body = "";
+            string nf = NotesFile(v, false);
+            if (File.Exists(nf))
             {
-                token = AskToken();
-                if (token != null) SaveToken(token);
+                var lines = File.ReadAllLines(nf, Encoding.UTF8).ToList();
+                if (lines.Count > 0 && lines[0].StartsWith("# ")) lines.RemoveAt(0);
+                body = string.Join("\n", lines).Trim();
             }
-            if (token == null) { OpenGitHubReleaseInBrowser(v); return; }
-            if (MessageBox.Show(owner, "Опубликовать Zapret GUI v" + v + " на GitHub?\nВсе пользователи получат обновление.", "Zapret Dev", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            string body = ReleaseNotesBody(v);
-            busy = true;
-            Log("== Публикация v" + v + " на GitHub");
-            new Thread(() =>
-            {
-                try
-                {
-                    var js = new JavaScriptSerializer();
-                    int st;
-                    string res = GhSend(Gh("POST", "https://api.github.com/repos/" + Repo + "/releases", token),
-                        Encoding.UTF8.GetBytes(js.Serialize(new Dictionary<string, object> { { "tag_name", "v" + v }, { "target_commitish", "main" }, { "name", "Zapret GUI v" + v }, { "body", body } })), "application/json", out st);
-                    if (st == 401 || st == 403)
-                    {
-                        try { File.Delete(TokenFile); } catch { }
-                        Log("GitHub не принял токен (" + st + "). Нажми кнопку ещё раз и вставь новый токен с доступом Contents: Read and write.");
-                        return;
-                    }
-                    if (st == 422) { Log("Релиз v" + v + " уже есть на GitHub (или версия занята). Подними версию и собери заново."); return; }
-                    if (st >= 300) { Log("GitHub ответил " + st + ": " + res.Substring(0, Math.Min(300, res.Length))); return; }
-                    var rel = js.DeserializeObject(res) as Dictionary<string, object>;
-                    string upload = Regex.Replace(Convert.ToString(rel["upload_url"]), @"\{.*\}$", "") + "?name=ZapretSetup.exe";
-                    Log("Релиз создан, загружаю ZapretSetup.exe…");
-                    byte[] data = File.ReadAllBytes(exe);
-                    string ares = GhSend(Gh("POST", upload, token), data, "application/octet-stream", out st);
-                    if (st >= 300) { Log("Файл не загрузился (" + st + "): " + ares.Substring(0, Math.Min(300, ares.Length)) + ". Релиз создан без файла — допиши его на GitHub."); Open(Convert.ToString(rel["html_url"])); return; }
-                    var asset = js.DeserializeObject(ares) as Dictionary<string, object>;
-                    string local = "sha256:" + string.Concat(SHA256.Create().ComputeHash(data).Select(b => b.ToString("x2")));
-                    object dg; string remote = asset != null && asset.TryGetValue("digest", out dg) ? Convert.ToString(dg) : "";
-                    if (remote.Length > 0 && remote != local) Log("ВНИМАНИЕ: файл на GitHub не совпадает с собранным (" + remote + ")!");
-                    else Log("ГОТОВО: Zapret GUI v" + v + " опубликован, файл совпадает с собранным. " + Convert.ToString(rel["html_url"]));
-                }
-                catch (Exception ex) { Log("Публикация не удалась: " + ex.Message); }
-                finally { busy = false; }
-            }) { IsBackground = true }.Start();
-        }
-
-        void OpenGitHubReleaseInBrowser(string v)
-        {
-            string body = ReleaseNotesBody(v);
             Open("https://github.com/" + Repo + "/releases/new?tag=v" + Uri.EscapeDataString(v) + "&target=main&title=" + Uri.EscapeDataString("Zapret GUI v" + v) + "&body=" + Uri.EscapeDataString(body));
             if (File.Exists(P("release\\ZapretSetup.exe"))) Process.Start("explorer.exe", "/select,\"" + P("release\\ZapretSetup.exe") + "\"");
-            Log("Открыл страницу релиза v" + v + ". Перетащи в неё ZapretSetup.exe из открывшейся папки. (Чтобы выкладывать одной кнопкой — вставь токен GitHub, когда Zapret Dev спросит.)");
+            Log("Открыл страницу релиза v" + v + ". Перетащи в неё ZapretSetup.exe из открывшейся папки.");
         }
 
         // ---------- версии: поставить любую версию Zapret GUI или zapret ----------

@@ -211,7 +211,6 @@ namespace ZapretCS
             Step("fill", Fill);
             Step("wire", Wire);
             Step("sites", WireSites);
-            Step("sitecheck", WireSiteCheck);
             Step("telegram", WireTelegram);
             Step("settings", WireSettings);
             Step("test", WireTest);
