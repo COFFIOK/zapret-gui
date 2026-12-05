@@ -637,7 +637,7 @@ namespace ZapretDevTool
         // окно «вставь токен»: одно поле и короткая подсказка, где его взять
         string AskToken()
         {
-            var w = new Window { Title = "Zapret Dev — токен GitHub", Width = 520, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, Background = new SolidColorBrush(Color.FromRgb(0x17, 0x1A, 0x21)) };
+            var w = new Window { Title = "Zapret Dev — токен GitHub", Width = 520, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = owner, Background = new SolidColorBrush(Color.FromRgb(0x17, 0x1A, 0x21)) };
             var sp = new StackPanel { Margin = new Thickness(20) };
             var fg = new SolidColorBrush(Color.FromRgb(0xE6, 0xE8, 0xEE));
             sp.Children.Add(new TextBlock { Foreground = fg, TextWrapping = TextWrapping.Wrap, FontSize = 13, Text =
@@ -701,7 +701,7 @@ namespace ZapretDevTool
                 if (token != null) SaveToken(token);
             }
             if (token == null) { OpenGitHubReleaseInBrowser(v); return; }
-            if (MessageBox.Show(this, "Опубликовать Zapret GUI v" + v + " на GitHub?\nВсе пользователи получат обновление.", "Zapret Dev", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(owner, "Опубликовать Zapret GUI v" + v + " на GitHub?\nВсе пользователи получат обновление.", "Zapret Dev", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             string body = ReleaseNotesBody(v);
             busy = true;
             Log("== Публикация v" + v + " на GitHub");
