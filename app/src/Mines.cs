@@ -100,6 +100,7 @@ namespace ZapretCS
             for (int i = 0; i < 3; i++) E<ToggleButton>("MinesLvl" + i).IsChecked = i == lvl;
             mWatch.Reset();
             El("MinesEnd").Visibility = Visibility.Collapsed;
+            SetOp(Tb("MinesBoom"), 0);
             Tb("MinesTime").Text = "0.0";
             var view = E<Viewbox>("MinesView");
             view.MaxWidth = w * MineCellMax; view.MaxHeight = h * MineCellMax;   // поле крупнее, но не огромное на лёгком
@@ -184,72 +185,121 @@ namespace ZapretCS
             })));
         }
 
+        // свойство, которое держит анимация, обычным присваиванием не поменять — сначала снимаем анимацию
+        static void SetOp(UIElement e, double v) { e.BeginAnimation(UIElement.OpacityProperty, null); e.Opacity = v; }
+
+        // окно рассыпается на мелкие пиксели: снимок окна, каждый пиксель-квадратик летит сам (своя физика),
+        // всё рисуется в одну картинку — так быстро даже для десятков тысяч частиц
         void Shatter(FrameworkElement from, Action done)
         {
             var panel = E<Grid>("MinesPanel");
             var ov = E<Grid>("MinesOverlay");
-            double pw = panel.ActualWidth, ph = panel.ActualHeight;
-            if (pw < 10 || ph < 10 || Anim.Eco) { Tb("MinesBoom").Opacity = 0; done(); return; }
+            double pw = panel.ActualWidth, ph = panel.ActualHeight, ow = ov.ActualWidth, oh = ov.ActualHeight;
+            if (pw < 10 || ph < 10 || Anim.Eco) { SetOp(Tb("MinesBoom"), 0); done(); return; }
             var ps = PresentationSource.FromVisual(Win);
             double dpi = ps != null ? ps.CompositionTarget.TransformToDevice.M11 : 1;
-            var bmp = new RenderTargetBitmap((int)Math.Ceiling(pw * dpi), (int)Math.Ceiling(ph * dpi), 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
-            bmp.Render(panel); bmp.Freeze();
+            int sw = (int)Math.Ceiling(pw * dpi), sh = (int)Math.Ceiling(ph * dpi);
+            SetOp(Tb("MinesBoom"), 0);   // надпись в снимок не попадает
+            var snap = new RenderTargetBitmap(sw, sh, 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
+            snap.Render(panel);
+            var src = new int[sw * sh];
+            snap.CopyPixels(src, sw * 4, 0);
             Point at = panel.TranslatePoint(new Point(0, 0), ov);
-            Point boomAt = from.TranslatePoint(new Point(from.ActualWidth / 2, from.ActualHeight / 2), panel);
-            var canvas = new Canvas { IsHitTestVisible = true, Background = Brushes.Transparent };
-            ov.Children.Add(canvas);
-            panel.Opacity = 0;
-            Tb("MinesBoom").Opacity = 0;
+            Point boom = from.TranslatePoint(new Point(from.ActualWidth / 2, from.ActualHeight / 2), panel);
+            int W = (int)Math.Ceiling(ow * dpi), H = (int)Math.Ceiling(oh * dpi);
+            int ox = (int)Math.Round(at.X * dpi), oy = (int)Math.Round(at.Y * dpi);
+            double bx = boom.X * dpi, by = boom.Y * dpi;
+            int P = Math.Max(3, (int)Math.Round(4 * dpi));   // размер пикселя-частицы
 
-            // размер «пикселя»: не больше ~900 кусочков, чтобы анимация не тормозила
-            double size = Math.Max(14, Math.Ceiling(Math.Sqrt(pw * ph / 900)));
-            double floor = ov.ActualHeight - at.Y;
+            // частицы: только непрозрачные квадратики окна
             var rnd = new Random();
-            var pieces = new List<Tuple<TranslateTransform, RotateTransform, double>>();
-            for (double y = 0; y < ph; y += size)
-                for (double x = 0; x < pw; x += size)
-                {
-                    double w = Math.Min(size, pw - x), h = Math.Min(size, ph - y);
-                    var brush = new ImageBrush(bmp) { Viewbox = new Rect(x, y, w, h), ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
-                    var tt = new TranslateTransform(); var rt = new RotateTransform(0, w / 2, h / 2);
-                    var tg = new TransformGroup(); tg.Children.Add(rt); tg.Children.Add(tt);
-                    var r = new Rectangle { Width = w, Height = h, Fill = brush, RenderTransform = tg };
-                    Canvas.SetLeft(r, at.X + x); Canvas.SetTop(r, at.Y + y);
-                    canvas.Children.Add(r);
-                    // взрыв расходится от мины: ближние кусочки летят раньше и сильнее
-                    double dx = x + w / 2 - boomAt.X, dy = y + h / 2 - boomAt.Y, dist = Math.Sqrt(dx * dx + dy * dy) + 1;
-                    double delay = dist * 0.35, push = Math.Max(20, 260 - dist * 0.4);
-                    double tx = dx / dist * push + (rnd.NextDouble() - 0.5) * 60;
-                    double land = floor - y - h - rnd.NextDouble() * 50;
-                    var ax = new DoubleAnimation(tx, TimeSpan.FromMilliseconds(900)) { BeginTime = TimeSpan.FromMilliseconds(delay), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-                    var ay = new DoubleAnimationUsingKeyFrames { BeginTime = TimeSpan.FromMilliseconds(delay) };
-                    ay.KeyFrames.Add(new EasingDoubleKeyFrame(dy / dist * push * 0.5 - 30 * rnd.NextDouble(), KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(160)), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
-                    ay.KeyFrames.Add(new EasingDoubleKeyFrame(land, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(900)), new QuadraticEase { EasingMode = EasingMode.EaseIn }));
-                    double ang = (rnd.NextDouble() - 0.5) * 540;
-                    tt.BeginAnimation(TranslateTransform.XProperty, ax);
-                    tt.BeginAnimation(TranslateTransform.YProperty, ay);
-                    rt.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(ang, TimeSpan.FromMilliseconds(900)) { BeginTime = TimeSpan.FromMilliseconds(delay) });
-                    pieces.Add(Tuple.Create(tt, rt, y));
-                }
-            int fallMs = 900 + (int)(Math.Sqrt(pw * pw + ph * ph) * 0.35);
-            // секунду лежат внизу, потом поднимаются и собираются в окно — снизу вверх
-            After(fallMs + 1000, () => Safe(() =>
+            var list = new List<int>();
+            for (int y = 0; y < sh; y += P)
+                for (int x = 0; x < sw; x += P)
+                    if (((uint)src[Math.Min(sh - 1, y + P / 2) * sw + Math.Min(sw - 1, x + P / 2)] >> 24) > 8) list.Add(y * sw + x);
+            int n = list.Count;
+            var x0 = new float[n]; var y0 = new float[n]; var px = new float[n]; var py = new float[n];
+            var vx = new float[n]; var vy = new float[n]; var dl = new float[n]; var x1 = new float[n]; var y1 = new float[n];
+            var rd = new float[n];
+            float floor = H - P;
+            for (int k = 0; k < n; k++)
             {
-                foreach (var p in pieces)
+                int sx = list[k] % sw, sy = list[k] / sw;
+                x0[k] = px[k] = ox + sx; y0[k] = py[k] = oy + sy;
+                double dx = sx - bx, dy = sy - by, dist = Math.Sqrt(dx * dx + dy * dy) + 1;
+                double force = 900 * dpi / (1 + dist / (160 * dpi)) + rnd.NextDouble() * 120 * dpi;
+                vx[k] = (float)(dx / dist * force + (rnd.NextDouble() - 0.5) * 160 * dpi);
+                vy[k] = (float)(dy / dist * force - rnd.NextDouble() * 260 * dpi);
+                dl[k] = (float)(dist / dpi * 0.0006 + rnd.NextDouble() * 0.05);   // взрыв расходится от мины
+                rd[k] = (float)((H - y0[k]) / H * 0.35 + rnd.NextDouble() * 0.12);   // сборка — снизу вверх
+            }
+
+            var wb = new WriteableBitmap(W, H, 96 * dpi, 96 * dpi, PixelFormats.Pbgra32, null);
+            var buf = new int[W * H];
+            var img = new Image { Source = wb, Width = ow, Height = oh, Stretch = Stretch.Fill, IsHitTestVisible = true, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
+            ov.Children.Add(img);
+            SetOp(panel, 0);   // само окно прячем: остаются только его пиксели
+
+            const double fallT = 1.5, holdT = 1.0, backT = 0.95;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            double last = 0; bool returning = false;
+            EventHandler frame = null;
+            frame = (s, e) =>
+            {
+                double t = clock.Elapsed.TotalSeconds, dt = Math.Min(0.05, t - last); last = t;
+                if (t < fallT + holdT)
                 {
-                    var begin = TimeSpan.FromMilliseconds((ph - p.Item3) * 0.6 + rnd.Next(0, 120));
-                    var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
-                    p.Item1.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(650)) { BeginTime = begin, EasingFunction = ease });
-                    p.Item1.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(650)) { BeginTime = begin, EasingFunction = ease });
-                    p.Item2.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(650)) { BeginTime = begin, EasingFunction = ease });
+                    float g = (float)(2600 * dpi * dt);
+                    for (int k = 0; k < n; k++)
+                    {
+                        if (t < dl[k]) continue;
+                        if (py[k] >= floor && vy[k] == 0) continue;
+                        vy[k] += g; px[k] += vx[k] * (float)dt; py[k] += vy[k] * (float)dt;
+                        if (px[k] < 0) { px[k] = 0; vx[k] = -vx[k] * 0.4f; }
+                        if (px[k] > W - P) { px[k] = W - P; vx[k] = -vx[k] * 0.4f; }
+                        if (py[k] >= floor) { py[k] = floor - (float)(rnd.NextDouble() * P * 3); vy[k] = 0; vx[k] = 0; }
+                    }
                 }
-                After((int)(ph * 0.6) + 120 + 700, () => Safe(() =>
+                else
                 {
-                    panel.Opacity = 1;
-                    ov.Children.Remove(canvas);
+                    if (!returning) { returning = true; for (int k = 0; k < n; k++) { x1[k] = px[k]; y1[k] = py[k]; } }
+                    double rt = t - fallT - holdT;
+                    for (int k = 0; k < n; k++)
+                    {
+                        double q = Math.Max(0, Math.Min(1, (rt - rd[k]) / (backT - 0.47)));
+                        q = q < 0.5 ? 4 * q * q * q : 1 - Math.Pow(-2 * q + 2, 3) / 2;   // плавно в начале и в конце
+                        px[k] = (float)(x1[k] + (x0[k] - x1[k]) * q); py[k] = (float)(y1[k] + (y0[k] - y1[k]) * q);
+                    }
+                }
+                Array.Clear(buf, 0, buf.Length);
+                for (int k = 0; k < n; k++)
+                {
+                    int dx0 = (int)px[k], dy0 = (int)py[k], s0 = list[k];
+                    for (int yy = 0; yy < P; yy++)
+                    {
+                        int ty = dy0 + yy; if (ty < 0 || ty >= H) continue;
+                        int sy = s0 / sw + yy; if (sy >= sh) break;
+                        int srow = sy * sw, drow = ty * W, sx0 = s0 % sw;
+                        for (int xx = 0; xx < P; xx++)
+                        {
+                            int tx = dx0 + xx, sx = sx0 + xx;
+                            if (tx < 0 || tx >= W || sx >= sw) continue;
+                            int c = src[srow + sx];
+                            if (c != 0) buf[drow + tx] = c;
+                        }
+                    }
+                }
+                wb.WritePixels(new Int32Rect(0, 0, W, H), buf, W * 4, 0);
+                if (t >= fallT + holdT + backT + 0.05)
+                {
+                    System.Windows.Media.CompositionTarget.Rendering -= frame;
+                    SetOp(panel, 1);
+                    ov.Children.Remove(img);
                     done();
-                }));
-            }));
+                }
+            };
+            System.Windows.Media.CompositionTarget.Rendering += frame;
         }
 
         void MinesWin()
