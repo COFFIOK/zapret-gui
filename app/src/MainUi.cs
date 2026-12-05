@@ -66,14 +66,43 @@ namespace ZapretCS
             using (var r = new StreamReader(s)) return r.ReadToEnd();
         }
 
+        // окно «Скачиваю zapret…» до запуска основного окна; true — zapret поставлен
+        bool InstallFittingZapret()
+        {
+            if (MessageBox.Show("Не нашёл zapret, который подходит для этой версии Zapret.\nСкачать и установить подходящую версию zapret от Flowseal?", "Zapret", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return false;
+            string parent = InHome ? HomeDir : System.IO.Path.GetDirectoryName(GuiDir.TrimEnd('\\'));
+            var txt = new TextBlock { Text = "Ищу подходящую версию zapret…", Margin = new Thickness(24), FontSize = 14, TextWrapping = TextWrapping.Wrap };
+            var w = new Window { Title = "Zapret", Width = 380, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen, Content = txt };
+            string error = null; bool ok = false;
+            w.Loaded += (s, e) => new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var rel = ZapretCore.LatestFitting();
+                    w.Dispatcher.Invoke(new Action(() => txt.Text = "Скачиваю zapret " + rel.Tag + "…"));
+                    ZapretCore.Install(rel, parent,
+                        (g, t) => { if (t > 0) w.Dispatcher.BeginInvoke(new Action(() => txt.Text = "Скачиваю zapret " + rel.Tag + "… " + (g * 100 / t) + "%")); },
+                        () => w.Dispatcher.BeginInvoke(new Action(() => txt.Text = "Распаковываю…")));
+                    ok = true;
+                }
+                catch (Exception ex) { error = ex.Message; Log.Err("install zapret", ex); }
+                w.Dispatcher.BeginInvoke(new Action(() => w.Close()));
+            }) { IsBackground = true }.Start();
+            w.ShowDialog();
+            if (!ok) MessageBox.Show("Не удалось установить zapret: " + error + "\nПроверь интернет и запусти Zapret снова.", "Zapret", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return ok;
+        }
+
         public void Run(Application app)
         {
             // папка zapret
             var all = ZapretCore.FindFolders(GuiDir);
             if (all.Count == 0)
             {
-                MessageBox.Show("Не нашёл папку zapret (на рабочем столе, в Загрузках или на диске C:).\nПоложи папку zapret-discord-youtube рядом и запусти снова.", "Zapret", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                // нет zapret, который умеет запускать эта версия Zapret — предлагаем поставить подходящий
+                if (!InstallFittingZapret()) return;
+                all = ZapretCore.FindFolders(GuiDir);
+                if (all.Count == 0) return;
             }
             var own = InHome ? all.Where(f => string.Equals(System.IO.Path.GetDirectoryName(f.Path), HomeDir, StringComparison.OrdinalIgnoreCase)).ToList() : new List<ZapretFolder>();
             ZapretCore.UseFolder((own.Count > 0 ? own : all).Last().Path);

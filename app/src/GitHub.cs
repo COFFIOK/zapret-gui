@@ -49,6 +49,34 @@ namespace ZapretCS
             return Get(repo, "tags/" + Uri.EscapeDataString(tag));
         }
 
+        // самый новый релиз, который подходит (например, zapret, с которым умеет работать эта версия Zapret)
+        public static GhRelease LatestWhere(string repo, Func<string, bool> fits)
+        {
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+            string json;
+            try
+            {
+                using (var wc = new WebClient())
+                {
+                    wc.Headers[HttpRequestHeader.UserAgent] = "ZapretGUI";
+                    wc.Encoding = Encoding.UTF8;
+                    json = wc.DownloadString("https://api.github.com/repos/" + repo + "/releases?per_page=40");
+                }
+            }
+            catch (WebException ex) { throw new Exception("GitHub сейчас не отвечает — попробуй чуть позже", ex); }
+            var arr = new JavaScriptSerializer().DeserializeObject(json) as object[];
+            if (arr != null)
+                foreach (var o in arr)
+                {
+                    var d = o as Dictionary<string, object>;
+                    if (d == null || !d.ContainsKey("tag_name")) continue;
+                    if (true.Equals(d.ContainsKey("draft") ? d["draft"] : null) || true.Equals(d.ContainsKey("prerelease") ? d["prerelease"] : null)) continue;
+                    string tag = Convert.ToString(d["tag_name"]);
+                    if (Sec.SafeTag(tag) && fits(tag)) return Parse(repo, d);
+                }
+            throw new Exception("у " + repo + " нет подходящей версии");
+        }
+
         static GhRelease Get(string repo, string which)
         {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
@@ -70,6 +98,11 @@ namespace ZapretCS
             }
             var rel = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
             if (rel == null || !rel.ContainsKey("tag_name")) throw new Exception("не удалось прочитать релиз " + repo);
+            return Parse(repo, rel);
+        }
+
+        static GhRelease Parse(string repo, Dictionary<string, object> rel)
+        {
             var res = new GhRelease { Repo = repo, Tag = Convert.ToString(rel["tag_name"]) };
             if (!Sec.SafeTag(res.Tag)) throw new Exception("странное имя версии: " + res.Tag);
             string prefix = "https://github.com/" + repo + "/releases/download/";
