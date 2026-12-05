@@ -286,7 +286,7 @@ namespace ZapretCS
             {
                 // https у некоторых провайдеров рвут (сброс соединения), а по http тот же ответ обычно проходит
                 string last = "";
-                foreach (var scheme in new[] { "https", "http" })
+                foreach (var scheme in new[] { "http", "https" })
                     for (int attempt = 0; attempt < 2 && !abortChecks; attempt++)
                     {
                         string o, err;
@@ -363,7 +363,12 @@ namespace ZapretCS
             ThreadPool.SetMinThreads(40, 40);
             bool first = true;
             testVideoNode = null;
-            if (targets.Any(t => t.Url == VideoNodeUrl)) { KillWinws(); Thread.Sleep(1500); testVideoNode = VideoNode(timeout); }
+            if (targets.Any(t => t.Url == VideoNodeUrl))
+            {
+                // после остановки winws сеть приходит в себя не сразу
+                KillWinws(); Thread.Sleep(1500);
+                for (int i = 0; i < 2 && testVideoNode == null && !sync.Cancel; i++) { if (i > 0) Thread.Sleep(2000); testVideoNode = VideoNode(timeout); }
+            }
             try
             {
                 foreach (var s in strategies)
