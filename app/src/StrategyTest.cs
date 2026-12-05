@@ -262,7 +262,8 @@ namespace ZapretCS
                 int code = RunCurl("-I -s -m " + timeout + " --connect-timeout " + Math.Min(2, timeout) + " -o NUL -w %{http_code} --show-error " + KindArgs[kind] + " \"" + url + "\"", (timeout + 4) * 1000, out o, out err);
                 if (code == int.MinValue) return new[] { label + ":ERR", label + " timeout" };
                 err = err.Trim();
-                if (Regex.IsMatch(err, "Could not resolve host|certificate|self[- ]?signed")) return new[] { label + ":SSL", label + " exit=" + code + " " + err };
+                if (Regex.IsMatch(err, "Could not resolve host")) return new[] { label + ":DNS", label + " exit=" + code + " " + err };
+                if (Regex.IsMatch(err, "certificate|self[- ]?signed")) return new[] { label + ":SSL", label + " exit=" + code + " " + err };
                 if (code == 35 || Regex.IsMatch(err, "not supported|unsupported|Unknown option|schannel")) return new[] { label + ":UNSUP", "" };
                 if (code == 0) return new[] { label + ":OK", "" };
                 return new[] { label + ":ERR", label + " exit=" + code + " " + err };
@@ -283,10 +284,25 @@ namespace ZapretCS
             {
                 string o, err;
                 if (RunCurl("-s -m " + (timeout + 2) + " --connect-timeout " + Math.Min(3, timeout) + " \"https://redirector.googlevideo.com/report_mapping?di=no\"", (timeout + 6) * 1000, out o, out err) == int.MinValue) return null;
-                var m = Regex.Match(o, @"sn-[a-z0-9]+");
-                return m.Success ? "https://rr1---" + m.Value + ".googlevideo.com/generate_204" : null;
+                string sn = VideoNodeName(o);
+                if (sn == null) Log.Write("video node: " + (o.Length > 120 ? o.Substring(0, 120) : o).Trim() + " " + err.Trim());
+                return sn == null ? null : "https://rr1---" + sn + ".googlevideo.com/generate_204";
             }
             catch (Exception ex) { Log.Err("video node", ex); return null; }
+        }
+        // report_mapping отвечает «IP => lga25s86 (подсеть)»: это зашифрованное имя видеосервера,
+        // каждая буква заменена по таблице; раньше там бывало и готовое «sn-xxxx»
+        const string SnPlain = "0123456789abcdefghijklmnopqrstuvwxyz", SnCode = "uzpkfa50vqlgb61wrmhc72xsnid83ytoje94";
+        public static string VideoNodeName(string mapping)
+        {
+            if (string.IsNullOrEmpty(mapping)) return null;
+            var m = Regex.Match(mapping, @"\bsn-[a-z0-9-]+");
+            if (m.Success) return m.Value;
+            m = Regex.Match(mapping, @"=>\s*([a-z0-9-]+)");
+            if (!m.Success) return null;
+            var sb = new StringBuilder("sn-");
+            foreach (char c in m.Groups[1].Value) { int i = SnCode.IndexOf(c); sb.Append(i >= 0 ? SnPlain[i] : c); }
+            return sb.ToString();
         }
 
         static List<SiteResult> RunChecks(List<TestTarget> targets, int timeout)
@@ -303,7 +319,7 @@ namespace ZapretCS
                 {
                     // видеосервер не нашёлся — значит, до него не достучаться
                     for (int k = 0; k < 3; k++) r.Tokens[k] = Kinds[k] + ":ERR";
-                    r.Diag = "не удалось узнать видеосервер (redirector.googlevideo.com/report_mapping)";
+                    r.Diag = "не удалось узнать видеосервер: redirector.googlevideo.com не ответил";
                     continue;
                 }
                 string url = t.Url == VideoNodeUrl ? node : t.Url;
@@ -432,8 +448,10 @@ namespace ZapretCS
                 foreach (var tk in d.Tokens) if (!tk.Contains("UNSUP") && !tk.EndsWith(":OK")) okAll = false;
                 if (!d.IsUrl) okAll = d.Ping != "Timeout";
                 var pill = new Border { CornerRadius = new CornerRadius(0), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 6), Background = Theme.B(okAll ? "#18302A" : "#3A2328") };
-                string toks = string.Join("  ", d.Tokens.Select(tk => Regex.Replace(Regex.Replace(Regex.Replace(tk, ":OK$", " ✓"), ":(ERR|SSL)$", " ✕"), ":UNSUP$", " –")));
+                string toks = d.Tokens.Length > 0 && d.Tokens.All(tk => tk.EndsWith(":DNS")) ? Translate.T("адрес не найден (DNS)")
+                    : string.Join("  ", d.Tokens.Select(tk => Regex.Replace(Regex.Replace(Regex.Replace(tk, ":OK$", " ✓"), ":(ERR|SSL|DNS)$", " ✕"), ":UNSUP$", " –")));
                 pill.Child = Txt(d.Name + "  " + toks + (d.Ping != null && d.Ping != "n/a" ? "  · " + d.Ping : ""), 11.5, okAll ? "#7FE8B8" : "#FF8C99");
+                if (d.Diag.Length > 0) pill.ToolTip = d.Diag;
                 det.Children.Add(pill);
             }
             b.MouseLeftButtonUp += (s, e) => { if (det.Visibility == Visibility.Visible) det.Visibility = Visibility.Collapsed; else { det.Visibility = Visibility.Visible; Anim.D(det, Anim.OP, 1, 250, 0); } };

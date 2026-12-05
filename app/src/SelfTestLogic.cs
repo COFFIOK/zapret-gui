@@ -21,6 +21,13 @@ namespace ZapretCS
             try { LogicFolders(tmp); } catch (Exception ex) { Problem("логика", "папки и стратегии: " + ex); }
             finally { try { Directory.Delete(tmp, true); } catch { } }
             try { LogicMines(); } catch (Exception ex) { Problem("логика", "сапёр: " + ex.Message); }
+            try
+            {
+                Check(MainUi.VideoNodeName("82.109.157.34 => lga25s86 (82.109.157.0/24)") == "sn-ab5l6nrd", "видеосервер YouTube из нового ответа report_mapping");
+                Check(MainUi.VideoNodeName("1.2.3.4 => sn-4g5e6nzz (1.2.3.0/24)") == "sn-4g5e6nzz", "видеосервер YouTube из старого ответа report_mapping");
+                Check(MainUi.VideoNodeName("") == null && MainUi.VideoNodeName("error") == null, "пустой ответ report_mapping");
+            }
+            catch (Exception ex) { Problem("логика", "видеосервер: " + ex.Message); }
             lang = was;
         }
 
