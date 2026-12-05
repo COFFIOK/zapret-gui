@@ -66,7 +66,8 @@ namespace ZapretCS
             if (a2 != null)
             {
                 Check(!a2.Contains("%"), "в командной строке остались переменные: " + a2.Substring(0, Math.Min(200, a2.Length)));
-                Check(a2.Contains(z2 + "\\bin\\") && a2.Contains(z2 + "\\lists\\"), "в командной строке нет путей к bin и lists");
+                // в 2.x файлы-подделки подключаются через Lua, поэтому пути есть к lists и lua (а bin — только у самой программы)
+                Check(a2.Contains(z2 + "\\lists\\") && a2.Contains(z2 + "\\lua\\"), "в командной строке zapret 2.x нет путей к lists и lua");
                 Check(a2.Contains("--lua-init") && a2.Contains("--lua-desync"), "командная строка zapret 2.x без Lua");
                 Check(a2.Contains("GooglevideoWS"), "YouTube WS по умолчанию (ws-disorder) не попал в командную строку");
             }
