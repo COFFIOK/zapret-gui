@@ -265,6 +265,8 @@ namespace ZapretCS
                 err = err.Trim();
                 if (Regex.IsMatch(err, "Could not resolve host")) return new[] { label + ":DNS", label + " exit=" + code + " " + err };
                 if (Regex.IsMatch(err, "certificate|self[- ]?signed")) return new[] { label + ":SSL", label + " exit=" + code + " " + err };
+                // сброс соединения (провайдер оборвал рукопожатие) — это провал, а не «не поддерживается»
+                if (Regex.IsMatch(err, "reset|Recv failure|Send failure|connection was|abort", RegexOptions.IgnoreCase)) return new[] { label + ":ERR", label + " exit=" + code + " " + err };
                 if (code == 35 || Regex.IsMatch(err, "not supported|unsupported|Unknown option|schannel")) return new[] { label + ":UNSUP", "" };
                 if (code == 0) return new[] { label + ":OK", "" };
                 return new[] { label + ":ERR", label + " exit=" + code + " " + err };
