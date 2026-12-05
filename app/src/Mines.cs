@@ -106,7 +106,7 @@ namespace ZapretCS
             }
             // таблица лидеров сбоку: на сложном уровне по умолчанию скрыта — полю нужна вся ширина
             E<ToggleButton>("MinesSideBtn").Click += (s, e) => Safe(() => MinesSide(E<ToggleButton>("MinesSideBtn").IsChecked == true));
-            MinesSound.On = S.Bool("minesSound");
+            MinesSound.On = S.Raw("minesSound") == null || S.Bool("minesSound");   // звук включён, пока его не выключили
             E<ToggleButton>("MinesSoundBtn").Click += (s, e) => Safe(() =>
             {
                 MinesSound.On = E<ToggleButton>("MinesSoundBtn").IsChecked == true;

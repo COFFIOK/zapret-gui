@@ -1,7 +1,7 @@
 // Zapret (C#) — 8-битные звуки сапёра: синтезируются в памяти, без файлов · by COFFIOK
 using System;
 using System.IO;
-using System.Media;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace ZapretCS
@@ -10,7 +10,11 @@ namespace ZapretCS
     {
         const int Rate = 22050;
         static byte[] click, open, flag, unflag, boom, win, badge;
-        static SoundPlayer player;
+        static readonly System.Collections.Generic.Dictionary<byte[], IntPtr> pinned = new System.Collections.Generic.Dictionary<byte[], IntPtr>();
+
+        // звук прямо из памяти через winmm: без файлов и без задержки на загрузку
+        [DllImport("winmm.dll", SetLastError = true)] static extern bool PlaySound(IntPtr sound, IntPtr mod, uint flags);
+        const uint SND_ASYNC = 0x1, SND_NODEFAULT = 0x2, SND_MEMORY = 0x4;
 
         // ноты: частота (0 — пауза) и длительность в мс; square — «квадратная» волна как в старых приставках
         static byte[] Notes(double vol, bool square, params double[] fd)
@@ -79,9 +83,11 @@ namespace ZapretCS
             try
             {
                 Init();
-                if (player != null) { try { player.Stop(); } catch { } player.Dispose(); }
-                player = new SoundPlayer(new MemoryStream(pick(0)));
-                player.Play();
+                var data = pick(0);
+                IntPtr ptr;
+                // массив закрепляем в памяти навсегда: звук играет асинхронно, сборщик мусора не должен его сдвинуть
+                if (!pinned.TryGetValue(data, out ptr)) { ptr = GCHandle.Alloc(data, GCHandleType.Pinned).AddrOfPinnedObject(); pinned[data] = ptr; }
+                PlaySound(ptr, IntPtr.Zero, SND_ASYNC | SND_MEMORY | SND_NODEFAULT);
             }
             catch (Exception ex) { Log.Write("mines sound: " + ex.Message); }
         }
