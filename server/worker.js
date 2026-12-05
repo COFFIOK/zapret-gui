@@ -240,7 +240,12 @@ async function chatSend(req, env) {
 // ===================== сапёр в тесте стратегий: таблица лидеров (D1) =====================
 // POST /mines/score {id, nick, level, ms}  -> {ok, rank, best}   лучшее время одной установки на уровень
 // GET  /mines/top?level=easy|mid|hard     -> {top:[{nick, ms}], total}
+// GET  /mines/top?level=all               -> {top:[{nick, pts}], total}  очки: лучшая игра на каждом уровне, сумма
+//   очки за уровень = база × (норма / время), но не меньше ×0.25 и не больше ×3 (то же считает приложение)
 const MINES = { easy: 2000, mid: 8000, hard: 20000 };   // быстрее этого честно не пройти
+const MINES_PTS = { easy: [100, 30], mid: [300, 120], hard: [1000, 360] };   // база, норма в секундах
+const MINES_SQL = `CAST(ROUND(CASE lvl WHEN 'easy' THEN 100 * MIN(3.0, MAX(0.25, 30000.0 / ms))
+  WHEN 'mid' THEN 300 * MIN(3.0, MAX(0.25, 120000.0 / ms)) ELSE 1000 * MIN(3.0, MAX(0.25, 360000.0 / ms)) END) AS INT)`;
 let minesReady = false;
 async function minesSchema(db) {
   if (minesReady) return;
@@ -261,6 +266,7 @@ async function minesScore(req, env) {
   await db.prepare(`INSERT INTO mines (id, lvl, nick, ms, at) VALUES (?1, ?2, ?3, ?4, ?5)
       ON CONFLICT(id, lvl) DO UPDATE SET nick = ?3, ms = MIN(ms, ?4), at = CASE WHEN ?4 < ms THEN ?5 ELSE at END`)
     .bind(id, lvl, nick, ms, new Date().toISOString()).run();
+  await db.prepare(`UPDATE mines SET nick = ? WHERE id = ?`).bind(nick, id).run();   // ник один на все уровни
   const me = await db.prepare(`SELECT ms FROM mines WHERE id = ? AND lvl = ?`).bind(id, lvl).first();
   const r = await db.prepare(`SELECT COUNT(*) n FROM mines WHERE lvl = ? AND ms < ?`).bind(lvl, me.ms).first();
   return json({ ok: true, best: me.ms, rank: (r?.n ?? 0) + 1 });
@@ -269,8 +275,13 @@ async function minesTop(req, env, url) {
   if (!env.STATS) return json({ top: [], total: 0 });
   if (await tooMany(req, 'mt', 40)) return json({ error: 'slow down' }, 429);
   const lvl = url.searchParams.get('level') || 'easy';
-  if (!(lvl in MINES)) return json({ error: 'bad' }, 400);
+  if (!(lvl in MINES) && lvl !== 'all') return json({ error: 'bad' }, 400);
   const db = env.STATS; await minesSchema(db);
+  if (lvl === 'all') {
+    const top = (await db.prepare(`SELECT MAX(nick) nick, SUM(${MINES_SQL}) pts FROM mines GROUP BY id ORDER BY pts DESC, MIN(at) LIMIT 20`).all()).results;
+    const t = await db.prepare(`SELECT COUNT(DISTINCT id) n FROM mines`).first();
+    return json({ top, total: t?.n ?? 0 });
+  }
   const top = (await db.prepare(`SELECT nick, ms FROM mines WHERE lvl = ? ORDER BY ms, at LIMIT 20`).bind(lvl).all()).results;
   const t = await db.prepare(`SELECT COUNT(*) n FROM mines WHERE lvl = ?`).bind(lvl).first();
   return json({ top, total: t?.n ?? 0 });

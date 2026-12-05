@@ -1,4 +1,12 @@
 {
+  "Очки": "Points",
+  "Время": "Time",
+  "Твои очки": "Your points",
+  "Твои очки: 0": "Your points: 0",
+  "очков": "points",
+  "МИНА!": "BOOM!",
+  "все уровни": "all levels",
+  "все уровни, лучшая игра на каждом": "all levels, best game on each",
   "Сапёр": "Minesweeper",
   "Сыграть, пока идёт тест": "Play while the test runs",
   "Тест стратегий идёт дальше": "The strategy test keeps running",
