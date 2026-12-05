@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -54,11 +55,89 @@ namespace ZapretCS
         }
 
         // ---- доступ к элементам разметки по имени ----
-        public T E<T>(string name) where T : class { return Win.FindName(name) as T; }
-        public FrameworkElement El(string name) { return Win.FindName(name) as FrameworkElement; }
-        public IAnimatable A(string name) { return Win.FindName(name) as IAnimatable; }
-        public TextBlock Tb(string name) { return Win.FindName(name) as TextBlock; }
-        public Button Btn(string name) { return Win.FindName(name) as Button; }
+        // элемент из ещё не загруженного окна-панели — сначала загружаем эту панель (см. EnsurePart)
+        object Find(string name)
+        {
+            var o = Win.FindName(name);
+            string part;
+            if (o == null && lazyIndex.TryGetValue(name, out part) && EnsurePart(part)) o = Win.FindName(name);
+            return o;
+        }
+        public T E<T>(string name) where T : class { return Find(name) as T; }
+        public FrameworkElement El(string name) { return Find(name) as FrameworkElement; }
+        public IAnimatable A(string name) { return Find(name) as IAnimatable; }
+        public TextBlock Tb(string name) { return Find(name) as TextBlock; }
+        public Button Btn(string name) { return Find(name) as Button; }
+        // открыто ли окно-панель — без загрузки, если её ещё не открывали
+        bool Shown(string overlay) { var el = Win.FindName(overlay) as UIElement; return el != null && el.Visibility == Visibility.Visible; }
+
+        // ---- разметка: Main.xaml + окна-панели из ui\parts ----
+        // Редкие окна-панели не строятся при запуске: на их месте пустая заглушка, сама панель
+        // разбирается при первом обращении к любому её элементу. Запуск быстрее, памяти меньше.
+        static readonly HashSet<string> LazyParts = new HashSet<string> { "Mines", "Lan", "Fb", "Mig", "Uninst" };
+        readonly Dictionary<string, string> partXaml = new Dictionary<string, string>();
+        readonly Dictionary<string, List<string>> partNames = new Dictionary<string, List<string>>();
+        readonly Dictionary<string, string> lazyIndex = new Dictionary<string, string>();
+        readonly HashSet<string> partLoaded = new HashSet<string>();
+        readonly Dictionary<string, List<Action>> partWire = new Dictionary<string, List<Action>>();
+        string fontUri;
+
+        // Main.xaml с подставленными панелями; lazyHost(имя, разметка) — заглушка вместо панели или null (вставить панель целиком)
+        internal static string ComposeXaml(Func<string, string, string> lazyHost)
+        {
+            return Regex.Replace(Res("Main.xaml"), @"^([ \t]*)<!--#part (\w+)-->", m =>
+            {
+                string n = m.Groups[2].Value, f = Res("part." + n + ".xaml");
+                string h = lazyHost == null ? null : lazyHost(n, f);
+                if (h != null) return m.Groups[1].Value + h;
+                return string.Join("\n", f.TrimEnd().Replace("\r\n", "\n").Split('\n').Select(l => l.Length > 0 ? m.Groups[1].Value + l : l));
+            }, RegexOptions.Multiline);
+        }
+
+        string LazyHost(string n, string f)
+        {
+            if (!LazyParts.Contains(n)) return null;
+            partXaml[n] = f;
+            var names = Regex.Matches(f, "x:Name=\"(\\w+)\"").Cast<Match>().Select(x => x.Groups[1].Value).ToList();
+            partNames[n] = names;
+            foreach (var nm in names) lazyIndex[nm] = n;
+            var z = Regex.Match(f, "x:Name=\"" + n + "Overlay\"[^>]*?Panel\\.ZIndex=\"(\\d+)\"");
+            return "<Grid x:Name=\"" + n + "PartHost\" Grid.RowSpan=\"2\"" + (z.Success ? " Panel.ZIndex=\"" + z.Groups[1].Value + "\"" : "") + "/>";
+        }
+
+        // загрузить панель: разобрать разметку, вставить на место заглушки, зарегистрировать имена в окне,
+        // перевести, подключить рамки полей ввода и выполнить отложенную настройку (OnPart)
+        bool EnsurePart(string n)
+        {
+            if (partLoaded.Contains(n)) return true;
+            string f; if (!partXaml.TryGetValue(n, out f)) return false;
+            partLoaded.Add(n);
+            try
+            {
+                // ресурсы окна (стили, цвета) находятся, когда панель уже в окне — поэтому DynamicResource
+                string x = Theme.Apply(f).Replace("PXFONT", fontUri).Replace("{StaticResource ", "{DynamicResource ");
+                int at = x.IndexOf("<Grid ", StringComparison.Ordinal);
+                x = x.Substring(0, at) + "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" " + x.Substring(at + 6);
+                var root = (FrameworkElement)XamlReader.Parse(x);
+                ((Grid)Win.FindName(n + "PartHost")).Children.Add(root);
+                foreach (var nm in partNames[n]) { var o = root.FindName(nm); if (o != null && Win.FindName(nm) == null) Win.RegisterName(nm, o); }
+                Walk(root);
+                Translate.Tree(root);
+                List<Action> wire;
+                if (partWire.TryGetValue(n, out wire)) foreach (var a in wire) Safe(a);
+                Log.Write("part " + n);
+                return true;
+            }
+            catch (Exception ex) { Log.Err("part " + n, ex); return false; }
+        }
+
+        // настройка элементов панели: сразу, если панель уже есть, иначе — при её загрузке
+        void OnPart(string n, Action wire)
+        {
+            if (!partXaml.ContainsKey(n) || partLoaded.Contains(n)) { wire(); return; }
+            List<Action> l; if (!partWire.TryGetValue(n, out l)) partWire[n] = l = new List<Action>();
+            l.Add(wire);
+        }
 
         static string Res(string name)
         {
@@ -109,7 +188,8 @@ namespace ZapretCS
             folderCount = all.Count;
 
             Log.Write("start " + AppVersion);
-            Win = (Window)XamlReader.Parse(Theme.Apply(Res("Main.xaml")).Replace("PXFONT", Px.PrepareFont(GuiDir)));
+            fontUri = Px.PrepareFont(GuiDir);
+            Win = (Window)XamlReader.Parse(Theme.Apply(ComposeXaml(LazyHost)).Replace("PXFONT", fontUri));
             LoadIcon();
             Step("pixel", InitPixelArt);
             Step("fill", Fill);

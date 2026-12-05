@@ -1,0 +1,45 @@
+<!-- Обновление приложения -->
+<Grid x:Name="AuOverlay" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="60">
+  <Border x:Name="AuDim" Background="#C0090A0D" Opacity="0"/>
+  <Grid x:Name="AuPanel" Width="380" VerticalAlignment="Center" Opacity="0" RenderTransformOrigin="0.5,0.5">
+    <Grid.RenderTransform><ScaleTransform x:Name="AuScale" ScaleX="0.94" ScaleY="0.94"/></Grid.RenderTransform>
+    <!-- жёсткая пиксельная тень отдельным слоем: дешевле, чем эффект тени -->
+    <Border Background="#99000000" Margin="7,7,-7,-7" IsHitTestVisible="False"/>
+    <Border Background="#171A21" BorderBrush="#2A2E38" BorderThickness="2">
+      <StackPanel Margin="28,30,28,26">
+        <Grid Width="96" Height="96" HorizontalAlignment="Center" RenderOptions.EdgeMode="Aliased" SnapsToDevicePixels="True">
+          <Path x:Name="AuRing" Fill="#22262F"/>
+          <Path x:Name="AuArc" Fill="#3DDC97"/>
+          <Image x:Name="AuLogo" Width="46" Height="46" RenderOptions.BitmapScalingMode="HighQuality" RenderTransformOrigin="0.5,0.5">
+            <Image.RenderTransform><ScaleTransform x:Name="AuLogoS"/></Image.RenderTransform>
+          </Image>
+          <Grid x:Name="AuOk" Opacity="0" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform><ScaleTransform x:Name="AuOkS" ScaleX="0.4" ScaleY="0.4"/></Grid.RenderTransform>
+            <Path x:Name="AuOkDisc" Fill="#3DDC97"/>
+            <Path Data="M0,16h6v6h-6z M6,22h6v6h-6z M12,28h6v6h-6z M18,22h6v6h-6z M24,16h6v6h-6z M30,10h6v6h-6z M36,4h6v6h-6z" Fill="#0F1115" Width="42" Height="34" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+          <Path x:Name="AuBurst" Fill="#3DDC97" Opacity="0" RenderTransformOrigin="0.5,0.5">
+            <Path.RenderTransform><ScaleTransform x:Name="AuBurstS"/></Path.RenderTransform>
+          </Path>
+        </Grid>
+        <TextBlock x:Name="AuTitle" Style="{StaticResource PxText}" FontSize="22.22" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,18,0,4"/>
+        <TextBlock x:Name="AuSub" Foreground="#8A90A0" FontSize="12.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+        <StackPanel x:Name="AuProgress">
+          <Border Height="6" Background="#22262F" Margin="0,18,0,0" ClipToBounds="True">
+            <Border Background="#3DDC97" RenderTransformOrigin="0,0.5">
+              <Border.RenderTransform><ScaleTransform x:Name="AuFillS" ScaleX="0"/></Border.RenderTransform>
+            </Border>
+          </Border>
+          <TextBlock x:Name="AuPct" FontSize="11.5" Foreground="#8A90A0" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+        </StackPanel>
+        <Border x:Name="AuNews" Visibility="Collapsed" Background="#1E2129" Padding="14,12" Margin="0,16,0,0" BorderBrush="#262A33" BorderThickness="1">
+          <StackPanel x:Name="AuNewsList"/>
+        </Border>
+        <StackPanel x:Name="AuBtns" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0" Visibility="Collapsed">
+          <Button x:Name="AuNewsBtn" Style="{StaticResource Btn}" Content="Что нового" Margin="0,0,8,0" Padding="16,8"/>
+          <Button x:Name="AuOkBtn" Style="{StaticResource AccentBtn}" Content="Отлично" Padding="20,8"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Grid>

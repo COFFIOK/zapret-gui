@@ -212,22 +212,11 @@ namespace ZapretCS
                 if (abortChecks) return;
                 try
                 {
-                    var psi = new ProcessStartInfo(CurlExe(), "-s -o NUL -m 6 --connect-timeout 3 -w \"%{size_download} %{time_total}\" \"" + SpeedUrls[i] + "\"")
-                    { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                    using (var p = Process.Start(psi))
-                    {
-                        lock (liveCurl) liveCurl.Add(p);
-                        try
-                        {
-                            var errTask = p.StandardError.ReadToEndAsync();
-                            string o = p.StandardOutput.ReadToEnd();
-                            if (!p.WaitForExit(10000)) { try { p.Kill(); } catch { } return; }
-                            var parts = o.Trim().Split(' ');
-                            double sz, tm;
-                            if (parts.Length == 2 && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out sz) && double.TryParse(parts[1].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out tm)) { size[i] = sz; time[i] = tm; }
-                        }
-                        finally { lock (liveCurl) liveCurl.Remove(p); }
-                    }
+                    string o, err;
+                    if (RunCurl("-s -o NUL -m 6 --connect-timeout 3 -w \"%{size_download} %{time_total}\" \"" + SpeedUrls[i] + "\"", 10000, out o, out err) == int.MinValue) return;
+                    var parts = o.Trim().Split(' ');
+                    double sz, tm;
+                    if (parts.Length == 2 && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out sz) && double.TryParse(parts[1].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out tm)) { size[i] = sz; time[i] = tm; }
                 }
                 catch (Exception ex) { Log.Err("speed", ex); }
             });
@@ -241,6 +230,27 @@ namespace ZapretCS
             var p = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "curl.exe");
             return File.Exists(p) ? p : "curl.exe";
         }
+        // один запуск curl: код выхода (int.MinValue — не уложился во время и был остановлен), вывод и ошибки.
+        // Все запуски видит «Остановить» (liveCurl) и может прервать их сразу
+        static int RunCurl(string args, int waitMs, out string stdout, out string stderr)
+        {
+            stdout = ""; stderr = "";
+            var psi = new ProcessStartInfo(CurlExe(), args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            using (var p = Process.Start(psi))
+            {
+                lock (liveCurl) liveCurl.Add(p);
+                try
+                {
+                    var errTask = p.StandardError.ReadToEndAsync();
+                    stdout = p.StandardOutput.ReadToEnd();
+                    if (!p.WaitForExit(waitMs)) { try { p.Kill(); } catch { } return int.MinValue; }
+                    stderr = errTask.Result;
+                    return p.ExitCode;
+                }
+                finally { lock (liveCurl) liveCurl.Remove(p); }
+            }
+        }
+
         // одна проверка = один запуск curl; возвращает метку вида "TLS1.2:OK" и текст ошибки
         static string[] Curl(string url, int kind, int timeout)
         {
@@ -248,23 +258,14 @@ namespace ZapretCS
             if (abortChecks) return new[] { label + ":ERR", "" };
             try
             {
-                var psi = new ProcessStartInfo(CurlExe(), "-I -s -m " + timeout + " --connect-timeout " + Math.Min(2, timeout) + " -o NUL -w %{http_code} --show-error " + KindArgs[kind] + " \"" + url + "\"")
-                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                using (var p = Process.Start(psi))
-                {
-                    lock (liveCurl) liveCurl.Add(p);
-                    try
-                    {
-                    var errTask = p.StandardError.ReadToEndAsync(); p.StandardOutput.ReadToEnd();
-                    if (!p.WaitForExit((timeout + 4) * 1000)) { try { p.Kill(); } catch { } return new[] { label + ":ERR", label + " timeout" }; }
-                    string err = errTask.Result.Trim(); int code = p.ExitCode;
-                    if (Regex.IsMatch(err, "Could not resolve host|certificate|self[- ]?signed")) return new[] { label + ":SSL", label + " exit=" + code + " " + err };
-                    if (code == 35 || Regex.IsMatch(err, "not supported|unsupported|Unknown option|schannel")) return new[] { label + ":UNSUP", "" };
-                    if (code == 0) return new[] { label + ":OK", "" };
-                    return new[] { label + ":ERR", label + " exit=" + code + " " + err };
-                    }
-                    finally { lock (liveCurl) liveCurl.Remove(p); }
-                }
+                string o, err;
+                int code = RunCurl("-I -s -m " + timeout + " --connect-timeout " + Math.Min(2, timeout) + " -o NUL -w %{http_code} --show-error " + KindArgs[kind] + " \"" + url + "\"", (timeout + 4) * 1000, out o, out err);
+                if (code == int.MinValue) return new[] { label + ":ERR", label + " timeout" };
+                err = err.Trim();
+                if (Regex.IsMatch(err, "Could not resolve host|certificate|self[- ]?signed")) return new[] { label + ":SSL", label + " exit=" + code + " " + err };
+                if (code == 35 || Regex.IsMatch(err, "not supported|unsupported|Unknown option|schannel")) return new[] { label + ":UNSUP", "" };
+                if (code == 0) return new[] { label + ":OK", "" };
+                return new[] { label + ":ERR", label + " exit=" + code + " " + err };
             }
             catch (Exception ex) { return new[] { label + ":ERR", label + " exception: " + ex.Message }; }
         }
@@ -280,21 +281,10 @@ namespace ZapretCS
             if (abortChecks) return null;
             try
             {
-                var psi = new ProcessStartInfo(CurlExe(), "-s -m " + (timeout + 2) + " --connect-timeout " + Math.Min(3, timeout) + " \"https://redirector.googlevideo.com/report_mapping?di=no\"")
-                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                using (var p = Process.Start(psi))
-                {
-                    lock (liveCurl) liveCurl.Add(p);
-                    try
-                    {
-                        p.StandardError.ReadToEndAsync();
-                        string o = p.StandardOutput.ReadToEnd();
-                        if (!p.WaitForExit((timeout + 6) * 1000)) { try { p.Kill(); } catch { } return null; }
-                        var m = Regex.Match(o, @"sn-[a-z0-9]+");
-                        return m.Success ? "https://rr1---" + m.Value + ".googlevideo.com/generate_204" : null;
-                    }
-                    finally { lock (liveCurl) liveCurl.Remove(p); }
-                }
+                string o, err;
+                if (RunCurl("-s -m " + (timeout + 2) + " --connect-timeout " + Math.Min(3, timeout) + " \"https://redirector.googlevideo.com/report_mapping?di=no\"", (timeout + 6) * 1000, out o, out err) == int.MinValue) return null;
+                var m = Regex.Match(o, @"sn-[a-z0-9]+");
+                return m.Success ? "https://rr1---" + m.Value + ".googlevideo.com/generate_204" : null;
             }
             catch (Exception ex) { Log.Err("video node", ex); return null; }
         }

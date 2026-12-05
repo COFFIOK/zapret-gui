@@ -122,7 +122,8 @@ namespace ZapretCS
             int ms = instant ? 1 : 180;
             Anim.Color(track.Background, zOn ? "#3DDC97" : "#2E3340", ms);
             Anim.D(knob, Anim.TX, zOn ? 16 : 0, ms);
-            // Telegram
+            // Telegram (пока окно в трее, его таймер стоит — сверяем состояние прокси сейчас)
+            if (tgTimer != null && !tgTimer.IsEnabled) { try { TgTick(); } catch (Exception logEx) { Log.Err("tray tg", logEx); } }
             var tgl = E<CheckBox>("TgToggle"); bool tOn = tgl.IsChecked == true;
             ((MenuItem)trayMenu.FindName("TrTg")).IsEnabled = tgl.IsEnabled;
             var ttrack = (Border)trayMenu.FindName("TrTgTrack");

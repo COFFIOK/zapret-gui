@@ -1,0 +1,28 @@
+<Grid x:Name="QrOverlay" Grid.RowSpan="2" Visibility="Collapsed">
+  <Border x:Name="QrDim" Background="#C0090A0D" Opacity="0"/>
+  <Grid x:Name="QrPanel" Width="440" VerticalAlignment="Center" Opacity="0" RenderTransformOrigin="0.5,0.5">
+    <Grid.RenderTransform><ScaleTransform x:Name="QrScale" ScaleX="0.94" ScaleY="0.94"/></Grid.RenderTransform>
+    <!-- жёсткая пиксельная тень отдельным слоем: дешевле, чем эффект тени -->
+    <Border Background="#99000000" Margin="7,7,-7,-7" IsHitTestVisible="False"/>
+    <Border Background="#171A21" BorderBrush="#2A2E38" BorderThickness="2">
+      <StackPanel Margin="26,18,26,22">
+        <DockPanel Margin="0,0,0,10">
+          <Button x:Name="QrClose" DockPanel.Dock="Right" Style="{StaticResource TitleBtn}"><Path Data="{StaticResource PxX}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="None" SnapsToDevicePixels="True"/></Button>
+          <TextBlock Text="Telegram на телефоне" Style="{StaticResource PxText}" FontSize="22.22" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock Text="1. Телефон должен быть в той же Wi-Fi сети, что и компьютер" Foreground="#B8BDC9" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,3"/>
+        <TextBlock Text="2. Наведи камеру телефона на код" Foreground="#B8BDC9" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,3"/>
+        <TextBlock Text="3. В Telegram нажми «Подключить прокси»" Foreground="#B8BDC9" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,14"/>
+        <Border x:Name="QrBox" Background="#FFFFFF" Padding="14" Width="250" Height="250" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+          <Border.RenderTransform><ScaleTransform x:Name="QrBoxS"/></Border.RenderTransform>
+          <Grid>
+            <Viewbox Stretch="Uniform"><Path x:Name="QrPath" Fill="#000000"/></Viewbox>
+            <TextBlock x:Name="QrWait" Text="Готовлю…" Foreground="#5A6070" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+        <TextBlock x:Name="QrAddr" Foreground="{StaticResource Muted}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,10,0,12"/>
+        <Button x:Name="QrCopy" Style="{StaticResource Btn}" Content="Скопировать ссылку" HorizontalAlignment="Center"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Grid>

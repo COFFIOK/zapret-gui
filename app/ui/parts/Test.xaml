@@ -1,0 +1,88 @@
+<!-- Тест стратегий -->
+<Grid x:Name="TestOverlay" Grid.RowSpan="2" Visibility="Collapsed">
+  <Border x:Name="TestDim" Background="#C0090A0D" Opacity="0"/>
+  <Grid x:Name="TestPanel" Margin="26,22,26,22" Opacity="0" RenderTransformOrigin="0.5,0.5">
+    <Grid.RenderTransform><ScaleTransform x:Name="TestScale" ScaleX="0.94" ScaleY="0.94"/></Grid.RenderTransform>
+    <!-- жёсткая пиксельная тень отдельным слоем: дешевле, чем эффект тени -->
+    <Border Background="#99000000" Margin="7,7,-7,-7" IsHitTestVisible="False"/>
+    <Border Background="#171A21" BorderBrush="#2A2E38" BorderThickness="2">
+      <Grid Margin="26,18,26,20">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,14">
+          <Button x:Name="TestClose" DockPanel.Dock="Right" Style="{StaticResource TitleBtn}"><Path Data="{StaticResource PxX}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="None" SnapsToDevicePixels="True"/></Button>
+          <Button x:Name="MinesBtn" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="12,4" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center" Content="Сапёр" ToolTip="Сыграть, пока идёт тест"/>
+          <StackPanel>
+            <TextBlock Text="Тест стратегий" Style="{StaticResource PxText}" FontSize="22.22"/>
+            <TextBlock Text="Проверяю, какая стратегия лучше открывает твои сайты" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
+
+        <!-- всё видно сразу: компактная сетка без прокрутки -->
+        <StackPanel x:Name="TestSetup" Grid.Row="1">
+          <DockPanel Margin="2,0,0,6">
+            <Button x:Name="GroupAll" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,2" FontSize="11.5" Content="Снять все"/>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="ЧТО ПРОВЕРЯТЬ" FontSize="11" FontWeight="SemiBold" Foreground="#8A90A0"/>
+              <TextBlock x:Name="GroupCount" Foreground="#5A6070" FontSize="11" Margin="8,0,0,0"/>
+            </StackPanel>
+          </DockPanel>
+          <WrapPanel x:Name="GroupChips" ItemWidth="195" Margin="0,0,0,12"/>
+          <DockPanel Margin="2,0,0,6">
+            <Button x:Name="StratAll" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,2" FontSize="11.5" Content="Снять все"/>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="СТРАТЕГИИ" FontSize="11" FontWeight="SemiBold" Foreground="#8A90A0"/>
+              <TextBlock x:Name="StratCount" Foreground="#5A6070" FontSize="11" Margin="8,0,0,0"/>
+            </StackPanel>
+          </DockPanel>
+          <ScrollViewer MaxHeight="290" VerticalScrollBarVisibility="Auto">
+            <WrapPanel x:Name="StratChips" ItemWidth="195"/>
+          </ScrollViewer>
+        </StackPanel>
+
+        <Grid Grid.Row="2" Margin="0,14,0,12">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+            <TextBlock x:Name="TestStatus" FontSize="12.5" Foreground="#B8BDC9" TextTrimming="CharacterEllipsis"/>
+            <Border Height="8" Background="#22262F" Margin="0,8,0,0" ClipToBounds="True">
+              <Grid>
+                <Border x:Name="TestBar" RenderTransformOrigin="0,0.5">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                      <GradientStop Color="#2BB57A" Offset="0"/>
+                      <GradientStop Color="#3DDC97" Offset="1"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <Border.RenderTransform><ScaleTransform x:Name="TestBarScale" ScaleX="0"/></Border.RenderTransform>
+                </Border>
+                <Rectangle x:Name="TestShimmer" Width="120" HorizontalAlignment="Left" Opacity="0" IsHitTestVisible="False">
+                  <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                      <GradientStop Color="#00FFFFFF" Offset="0"/>
+                      <GradientStop Color="#55FFFFFF" Offset="0.5"/>
+                      <GradientStop Color="#00FFFFFF" Offset="1"/>
+                    </LinearGradientBrush>
+                  </Rectangle.Fill>
+                  <Rectangle.RenderTransform><TranslateTransform x:Name="TestShimmerT" X="-120"/></Rectangle.RenderTransform>
+                </Rectangle>
+              </Grid>
+            </Border>
+          </StackPanel>
+          <Button x:Name="RunBtn" Grid.Column="1" Style="{StaticResource AccentBtn}" Content="Запустить тест" Padding="20,10" MinWidth="150"/>
+        </Grid>
+
+        <Grid Grid.Row="3">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <TextBlock x:Name="ResultsHead" Text="РЕЗУЛЬТАТЫ · нажми на строку, чтобы увидеть сайты" FontSize="11" FontWeight="SemiBold" Foreground="#5A6070" Margin="2,0,0,8" Visibility="Collapsed"/>
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="TestResults" Margin="0,0,6,0"/>
+          </ScrollViewer>
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</Grid>

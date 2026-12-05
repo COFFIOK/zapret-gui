@@ -1,0 +1,75 @@
+<!-- Сапёр (поверх теста стратегий) -->
+<Grid x:Name="MinesOverlay" Grid.RowSpan="2" Visibility="Collapsed">
+  <Border x:Name="MinesDim" Background="#C0090A0D" Opacity="0"/>
+  <Grid x:Name="MinesPanel" Margin="14,12,14,12" Opacity="0" RenderTransformOrigin="0.5,0.5">
+    <Grid.RenderTransform><ScaleTransform x:Name="MinesScale" ScaleX="0.94" ScaleY="0.94"/></Grid.RenderTransform>
+    <Border Background="#99000000" Margin="7,7,-7,-7" IsHitTestVisible="False"/>
+    <Border Background="#171A21" BorderBrush="#2A2E38" BorderThickness="2">
+      <Grid Margin="18,12,18,14">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,10">
+          <Button x:Name="MinesClose" DockPanel.Dock="Right" Style="{StaticResource TitleBtn}"><Path Data="{StaticResource PxX}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="None" SnapsToDevicePixels="True"/></Button>
+          <StackPanel>
+            <TextBlock Text="Сапёр" Style="{StaticResource PxText}" FontSize="22.22"/>
+            <TextBlock x:Name="MinesTestLine" Text="Тест стратегий идёт дальше" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+        </DockPanel>
+        <DockPanel Grid.Row="1" Margin="0,0,0,10" LastChildFill="False">
+          <ToggleButton x:Name="MinesLvl0" Style="{StaticResource Chip}" Content="Лёгкий" Margin="0,0,6,0"/>
+          <ToggleButton x:Name="MinesLvl1" Style="{StaticResource Chip}" Content="Средний" Margin="0,0,6,0"/>
+          <ToggleButton x:Name="MinesLvl2" Style="{StaticResource Chip}" Content="Сложный" Margin="0,0,6,0"/>
+          <ToggleButton x:Name="MinesSideBtn" Style="{StaticResource Chip}" Content="Лидеры" Margin="12,0,16,0"/>
+          <TextBlock Text="Звук" Foreground="#8A90A0" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+          <CheckBox x:Name="MinesSoundBtn" Style="{StaticResource Toggle}" VerticalAlignment="Center"/>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
+            <TextBlock x:Name="MinesLeft" Style="{StaticResource PxText}" FontSize="16" Foreground="#FF5E62" MinWidth="44" Text="010"/>
+            <TextBlock x:Name="MinesTime" Style="{StaticResource PxText}" FontSize="16" Margin="14,0,0,0" MinWidth="60" Text="0.0"/>
+          </StackPanel>
+        </DockPanel>
+        <Grid Grid.Row="2">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="MinesSideCol" Width="230"/></Grid.ColumnDefinitions>
+          <Grid>
+            <Viewbox x:Name="MinesView" Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Center">
+              <Border BorderBrush="#2A2E38" BorderThickness="2" Background="#0F1115">
+                <UniformGrid x:Name="MinesBoard" SnapsToDevicePixels="True"/>
+              </Border>
+            </Viewbox>
+            <TextBlock x:Name="MinesBoom" Text="МИНА!" Style="{StaticResource PxText}" FontSize="44" Foreground="#FF5E62" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+              <TextBlock.RenderTransform><ScaleTransform x:Name="MinesBoomScale" ScaleX="0.5" ScaleY="0.5"/></TextBlock.RenderTransform>
+            </TextBlock>
+            <Border x:Name="MinesEnd" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#E6171A21" BorderBrush="#2A2E38" BorderThickness="2" Padding="22,14">
+              <StackPanel>
+                <TextBlock x:Name="MinesEndTitle" Style="{StaticResource PxText}" FontSize="18" HorizontalAlignment="Center" Text="Победа"/>
+                <TextBlock x:Name="MinesEndSub" Foreground="#B8BDC9" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" Text="12.3 сек"/>
+                <Button x:Name="MinesNew" Style="{StaticResource AccentBtn}" Padding="22,6" Margin="0,12,0,0" HorizontalAlignment="Center" Content="Заново"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+          <Border x:Name="MinesSide" Grid.Column="1" Margin="14,0,0,0" Background="#1A1D24" BorderBrush="#2A2E38" BorderThickness="2" Padding="14,12">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Text="ЛИДЕРЫ" FontSize="11" FontWeight="SemiBold" Foreground="#8A90A0"/>
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,8,0,0">
+                <ToggleButton x:Name="MinesTabPts" Style="{StaticResource Chip}" Content="Очки" Margin="0,0,6,0"/>
+                <ToggleButton x:Name="MinesTabTime" Style="{StaticResource Chip}" Content="Время"/>
+              </StackPanel>
+              <TextBlock x:Name="MinesTopLvl" DockPanel.Dock="Top" Text="все уровни" Foreground="#5A6070" FontSize="11" Margin="0,6,0,10"/>
+              <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <TextBlock Text="ЗНАЧКИ" FontSize="11" FontWeight="SemiBold" Foreground="#8A90A0" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="MinesBadges" Margin="0,0,0,10"/>
+                <TextBlock x:Name="MinesMine" Foreground="#B8BDC9" FontSize="11.5" TextWrapping="Wrap" Text="Твой рекорд: —"/>
+                <TextBlock x:Name="MinesPts" Foreground="#8A90A0" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0" Text="Твои очки: 0"/>
+                <DockPanel Margin="0,8,0,0">
+                  <TextBlock Text="Ник" Foreground="#8A90A0" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBox x:Name="MinesNick" MaxLength="24" FontSize="12" Padding="6,3" Background="#22262F" Foreground="#E6E8EE" BorderBrush="#2E3340" CaretBrush="#E6E8EE"/>
+                </DockPanel>
+              </StackPanel>
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="MinesTop"/>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</Grid>

@@ -1,0 +1,19 @@
+<!-- Согласие на анонимную статистику (один раз) -->
+<Grid x:Name="CsOverlay" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="45">
+  <Border x:Name="CsDim" Background="#C0090A0D" Opacity="0"/>
+  <Grid x:Name="CsPanel" Width="440" VerticalAlignment="Center" Opacity="0" RenderTransformOrigin="0.5,0.5">
+    <Grid.RenderTransform><ScaleTransform x:Name="CsScale" ScaleX="0.94" ScaleY="0.94"/></Grid.RenderTransform>
+    <!-- жёсткая пиксельная тень отдельным слоем: дешевле, чем эффект тени -->
+    <Border Background="#99000000" Margin="7,7,-7,-7" IsHitTestVisible="False"/>
+    <Border Background="#171A21" BorderBrush="#2A2E38" BorderThickness="2">
+      <StackPanel Margin="28,24,28,22">
+        <TextBlock Text="Отправить данные анонимно?" Style="{StaticResource PxText}" FontSize="20" TextWrapping="Wrap"/>
+        <DockPanel Margin="0,22,0,0">
+          <Button x:Name="CsYes" DockPanel.Dock="Right" Style="{StaticResource AccentBtn}" Content="Отправить" Padding="22,10" MinWidth="140"/>
+          <Button x:Name="CsNo" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Нет" Padding="22,10" Margin="0,0,10,0"/>
+          <TextBlock/>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Grid>

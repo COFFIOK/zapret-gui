@@ -70,14 +70,8 @@ namespace ZapretCS
                 bool ok = false;
                 try
                 {
-                    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-                    var req = (HttpWebRequest)WebRequest.Create(ShareServer + "/t/ping");
-                    req.Method = "POST"; req.UserAgent = "ZapretGUI/" + AppVersion; req.Timeout = 15000; req.ReadWriteTimeout = 15000;
-                    var data = Encoding.UTF8.GetBytes(json);
-                    req.ContentType = "application/json; charset=utf-8"; req.ContentLength = data.Length;
-                    using (var st = req.GetRequestStream()) st.Write(data, 0, data.Length);
-                    using (req.GetResponse()) { }
-                    ok = true;
+                    int st; Net.Send("POST", ShareServer + "/t/ping", json, 15000, out st);
+                    ok = st < 400;
                 }
                 catch { }   // нет сети — попробуем при следующем запуске
                 if (ok) Win.Dispatcher.BeginInvoke(new Action(() =>

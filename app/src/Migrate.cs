@@ -143,6 +143,11 @@ namespace ZapretCS
         {
             migTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(380) };
             migTimer.Tick += (s, e) => MigTick();
+            OnPart("Mig", WireMigratePanel);
+        }
+
+        void WireMigratePanel()
+        {
             Btn("MigRun").Click += (s, e) => Safe(() =>
             {
                 if ((Btn("MigRun").Content as string) == Translate.T("Готово"))
@@ -233,7 +238,7 @@ namespace ZapretCS
             migFolders = ZapretCore.FindFolders(GuiDir);
             El("MigDone").Visibility = Visibility.Collapsed; El("MigDone").Opacity = 0;
             Btn("MigRun").Content = Translate.T("Перенести"); Btn("MigRun").IsEnabled = true;
-            var glow = (DropShadowEffect)Win.FindName("MigToGlow"); Anim.Stop(glow, DropShadowEffect.BlurRadiusProperty); glow.BlurRadius = 0;
+            var glow = (DropShadowEffect)Find("MigToGlow"); Anim.Stop(glow, DropShadowEffect.BlurRadiusProperty); glow.BlurRadius = 0;
             E<Panel>("MigSteps").Children.Clear();
             if (migFolders.Count < 2)
             {
@@ -288,7 +293,7 @@ namespace ZapretCS
                     Btn("MigRun").Content = Translate.T("Готово"); Btn("MigRun").IsEnabled = true;
                     E<ComboBox>("MigFromBox").IsEnabled = true; E<ComboBox>("MigToBox").IsEnabled = true;
                     Anim.D(A("MigDotsT"), Anim.TX, 40, 1400, -40, forever: true, noEase: true);
-                    Anim.D((DropShadowEffect)Win.FindName("MigToGlow"), DropShadowEffect.BlurRadiusProperty, 34, 600, 0);
+                    Anim.D((DropShadowEffect)Find("MigToGlow"), DropShadowEffect.BlurRadiusProperty, 34, 600, 0);
                     var md = Tb("MigDone"); md.Visibility = Visibility.Visible; Anim.D(md, Anim.OP, 1, 400, 0);
                     md.Text = Translate.T(migDemo ? "Это было демо — файлы не менялись. Так всё пройдёт при настоящем переносе." : "Готово! Оригиналы файлов автора сохранены как .bak");
                     if (!migDemo && string.Equals(migTo, ZapretCore.Root, StringComparison.OrdinalIgnoreCase)) RefreshSites();

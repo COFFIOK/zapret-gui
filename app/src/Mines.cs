@@ -93,6 +93,21 @@ namespace ZapretCS
         void WireMines()
         {
             Btn("MinesBtn").Click += (s, e) => Safe(OpenMines);
+            MinesSound.On = S.Raw("minesSound") == null || S.Bool("minesSound");   // звук включён, пока его не выключили
+            mTick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            mTick.Tick += (s, e) =>
+            {
+                if (mg != null && mg.Started && !mg.Over) Tb("MinesTime").Text = MinesSec(mWatch.ElapsedMilliseconds);
+                // как идёт тест стратегий — строкой под заголовком
+                string st = Tb("TestStatus").Text;
+                Tb("MinesTestLine").Text = string.IsNullOrEmpty(st) ? Translate.T("Сыграй, пока проверяются стратегии") : Translate.T("Тест стратегий") + ": " + st;
+            };
+            // всё внутри окна сапёра — когда окно впервые понадобится
+            OnPart("Mines", WireMinesPanel);
+        }
+
+        void WireMinesPanel()
+        {
             Btn("MinesClose").Click += (s, e) => Safe(CloseMines);
             Btn("MinesNew").Click += (s, e) => Safe(() => { if (!mBusy) NewMines(mLvl); });
             for (int i = 0; i < 3; i++)
@@ -106,7 +121,6 @@ namespace ZapretCS
             }
             // таблица лидеров сбоку: на сложном уровне по умолчанию скрыта — полю нужна вся ширина
             E<ToggleButton>("MinesSideBtn").Click += (s, e) => Safe(() => MinesSide(E<ToggleButton>("MinesSideBtn").IsChecked == true));
-            MinesSound.On = S.Raw("minesSound") == null || S.Bool("minesSound");   // звук включён, пока его не выключили
             E<CheckBox>("MinesSoundBtn").Click += (s, e) => Safe(() =>
             {
                 MinesSound.On = E<CheckBox>("MinesSoundBtn").IsChecked == true;
@@ -117,15 +131,7 @@ namespace ZapretCS
             E<ToggleButton>("MinesTabTime").Click += (s, e) => Safe(() => { mShowPts = false; LoadMinesTop(); });
             var nick = E<TextBox>("MinesNick");
             nick.LostFocus += (s, e) => Safe(() => { S.Set("minesNick", nick.Text.Trim()); S.Save(); });
-            Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && El("MinesOverlay").Visibility == Visibility.Visible && !mBusy && !(Keyboard.FocusedElement is TextBox)) CloseMines(); };
-            mTick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-            mTick.Tick += (s, e) =>
-            {
-                if (mg != null && mg.Started && !mg.Over) Tb("MinesTime").Text = MinesSec(mWatch.ElapsedMilliseconds);
-                // как идёт тест стратегий — строкой под заголовком
-                string st = Tb("TestStatus").Text;
-                Tb("MinesTestLine").Text = string.IsNullOrEmpty(st) ? Translate.T("Сыграй, пока проверяются стратегии") : Translate.T("Тест стратегий") + ": " + st;
-            };
+            Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && Shown("MinesOverlay") && !mBusy && !(Keyboard.FocusedElement is TextBox)) CloseMines(); };
         }
 
         void OpenMines()
@@ -500,13 +506,8 @@ namespace ZapretCS
             object[] top = null;
             Background(() =>
             {
-                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-                using (var wc = new WebClient())
-                {
-                    wc.Encoding = Encoding.UTF8; wc.Headers[HttpRequestHeader.UserAgent] = "ZapretGUI/" + AppVersion;
-                    var d = new JavaScriptSerializer().DeserializeObject(wc.DownloadString(ShareServer + "/mines/top?level=" + (pts ? "all" : MinesIds[lvl]))) as Dictionary<string, object>;
-                    object t; if (d != null && d.TryGetValue("top", out t)) top = t as object[];
-                }
+                var d = Net.GetJson(ShareServer + "/mines/top?level=" + (pts ? "all" : MinesIds[lvl]));
+                object t; if (d != null && d.TryGetValue("top", out t)) top = t as object[];
             }, err =>
             {
                 if (req != mTopReq) return;

@@ -35,11 +35,11 @@ namespace ZapretCS
         internal static Window BuildWindowForTest(string fontUri)
         {
             Theme.Init("dark", "#3DDC97");
-            return (Window)XamlReader.Parse(Theme.Apply(Res("Main.xaml")).Replace("PXFONT", fontUri));
+            return (Window)XamlReader.Parse(Theme.Apply(ComposeXaml(null)).Replace("PXFONT", fontUri));
         }
     }
 
-    class SelfTestRun
+    partial class SelfTestRun
     {
         readonly string dir;
         readonly List<string> lines = new List<string>();
@@ -85,6 +85,7 @@ namespace ZapretCS
 
         public void Run()
         {
+            Logic();   // сначала логика без окна (SelfTestLogic.cs)
             string font = FontUri();
             foreach (var l in new[] { "ru", "en" })
             {

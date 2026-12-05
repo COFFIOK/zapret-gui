@@ -9,6 +9,8 @@ set REFS=/lib:"%FW%\WPF" /r:PresentationFramework.dll /r:PresentationCore.dll /r
  /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.ServiceProcess.dll ^
  /r:System.Core.dll /r:System.Xml.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll
 set RES=/resource:ui\Main.xaml,Main.xaml /resource:ui\Tray.xaml,Tray.xaml /resource:ui\ZPixel.ttf,ZPixel.ttf /resource:lang\en.json,en.json
+rem окна-панели из ui\parts — отдельными ресурсами part.ИМЯ.xaml
+for %%f in (ui\parts\*.xaml) do call set "RES=%%RES%% /resource:ui\parts\%%~nxf,part.%%~nxf"
 "%FW%\csc.exe" /nologo /target:winexe /optimize+ /utf8output /codepage:65001 ^
   /out:out\Zapret.exe /win32icon:zapret.ico /win32manifest:app.manifest %REFS% %RES% ^
   src\*.cs
