@@ -24,6 +24,46 @@ namespace ZapretCS
         public static string Root, Lists, Utils, UserListFile, GameFile, LocalVersion;
         public const string Placeholder = "domain.example.abc";
 
+        // ---- какие версии zapret от Flowseal умеет запускать эта версия Zapret ----
+        public const string Repo = "Flowseal/zapret-discord-youtube";
+        public const int MaxMajor = 2;
+        public static bool Fits(string tag)
+        {
+            var m = Regex.Match(tag ?? "", @"^v?(\d+)\.");
+            int major;
+            return m.Success && int.TryParse(m.Groups[1].Value, out major) && major >= 1 && major <= MaxMajor;
+        }
+        public static GhRelease LatestFitting() { return GitHub.LatestWhere(Repo, Fits); }
+
+        // скачать zapret из релиза, сверить SHA-256 и распаковать в parent\zapret-discord-youtube-<версия>
+        public static string Install(GhRelease rel, string parent, Action<long, long> progress, Action unpacking)
+        {
+            var asset = rel.Need(n => n.StartsWith("zapret-discord-youtube-", StringComparison.OrdinalIgnoreCase) && n.EndsWith(".zip", StringComparison.OrdinalIgnoreCase), "архива zapret");
+            string tmp = Sec.TempDir("zapret");
+            string zip = Path.Combine(tmp, "zapret-" + rel.Tag + ".zip");
+            GitHub.Fetch(asset, zip, progress);
+            if (unpacking != null) unpacking();
+            Directory.CreateDirectory(parent);
+            // распаковываем рядом с zapret (в защищённую папку), а не во временную папку пользователя
+            string ex = Path.Combine(parent, ".unpack-" + Guid.NewGuid().ToString("N").Substring(0, 10));
+            try
+            {
+                Sec.Extract(zip, ex);
+                var top = Directory.GetDirectories(ex);
+                string src = top.Length == 1 && !HasExe(ex) ? top[0] : ex;
+                if (!HasExe(src)) throw new Exception("в архиве zapret " + rel.Tag + " нет программы, которую умеет запускать эта версия Zapret");
+                string dst = Path.Combine(parent, "zapret-discord-youtube-" + rel.Tag);
+                if (Directory.Exists(dst)) dst += "-" + DateTime.Now.ToString("HHmmss");
+                Directory.Move(src, dst);
+                return dst;
+            }
+            finally
+            {
+                try { if (Directory.Exists(ex)) Directory.Delete(ex, true); } catch { }
+                try { Directory.Delete(tmp, true); } catch { }
+            }
+        }
+
         // ---- поиск папок zapret (как Find-ZapretFolders) ----
         public static List<ZapretFolder> FindFolders(string guiDir)
         {
@@ -53,6 +93,7 @@ namespace ZapretCS
                         var zf = new ZapretFolder { Path = c, Name = Path.GetFileName(c), Ver = new Version(0, 0) };
                         var m = Regex.Match(zf.Name, @"(\d+(\.\d+)+)");
                         if (m.Success) { Version v; if (Version.TryParse(m.Groups[1].Value, out v)) zf.Ver = v; }
+                        if (zf.Ver.Major > MaxMajor) continue;   // слишком новый zapret — эта версия Zapret его не запустит
                         try { zf.Time = Directory.GetCreationTime(c); } catch { }
                         found.Add(zf);
                     }

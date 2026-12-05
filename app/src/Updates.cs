@@ -266,12 +266,8 @@ namespace ZapretCS
             string v = "";
             Background(() =>
             {
-                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-                using (var wc = new WebClient())
-                {
-                    wc.Headers.Add("Cache-Control", "no-cache"); wc.Headers.Add("User-Agent", "ZapretGUI");
-                    v = wc.DownloadString("https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/.service/version.txt").Trim();
-                }
+                // только версии zapret, которые умеет запускать эта версия Zapret
+                v = ZapretCore.LatestFitting().Tag.TrimStart('v');
             }, err =>
             {
                 if (err != null) v = "";
@@ -328,25 +324,12 @@ namespace ZapretCS
             tick.Start();
             Background(() =>
             {
-                // последний релиз через API GitHub: точный тег и SHA-256 архива; без них не обновляем
-                var rel = exact ? GitHub.ByTag("Flowseal/zapret-discord-youtube", tag) : GitHub.Latest("Flowseal/zapret-discord-youtube");
-                var asset = rel.Need(n => n.StartsWith("zapret-discord-youtube-", StringComparison.OrdinalIgnoreCase) && n.EndsWith(".zip", StringComparison.OrdinalIgnoreCase), "архива zapret");
+                // релиз через API GitHub: точный тег и SHA-256 архива; без них не обновляем.
+                // Без точной версии — самая новая из тех, что умеет запускать эта версия Zapret
+                var rel = exact ? GitHub.ByTag(ZapretCore.Repo, tag) : ZapretCore.LatestFitting();
+                if (!ZapretCore.Fits(rel.Tag)) throw new Exception("zapret " + rel.Tag + " эта версия Zapret не запустит — сначала обнови Zapret");
                 tag = rel.Tag;
-                string tmp = Sec.TempDir("zapret");
-                string zip = System.IO.Path.Combine(tmp, "zapret-" + tag + ".zip");
-                GitHub.Fetch(asset, zip, (g, t) => { Interlocked.Exchange(ref got, g); Interlocked.Exchange(ref total, t); });
-                phase = 1;
-                // распаковываем рядом с zapret (в защищённую папку), а не во временную папку пользователя
-                string ex = System.IO.Path.Combine(parent, ".unpack-" + Guid.NewGuid().ToString("N").Substring(0, 10));
-                Sec.Extract(zip, ex);
-                var top = Directory.GetDirectories(ex);
-                string src = top.Length == 1 && !ZapretCore.HasExe(ex) ? top[0] : ex;
-                if (!ZapretCore.HasExe(src)) throw new Exception("в архиве нет zapret (bin\\winws2.exe)");
-                string dst = System.IO.Path.Combine(parent, "zapret-discord-youtube-" + tag);
-                if (Directory.Exists(dst)) dst += "-" + DateTime.Now.ToString("HHmmss");
-                Directory.Move(src, dst);
-                try { Directory.Delete(ex, true); Directory.Delete(tmp, true); } catch { }
-                newPath = dst;
+                newPath = ZapretCore.Install(rel, parent, (g, t) => { Interlocked.Exchange(ref got, g); Interlocked.Exchange(ref total, t); }, () => phase = 1);
             }, err =>
             {
                 tick.Stop(); zuRunning = false;
