@@ -156,6 +156,7 @@ namespace ZapretCS
 
         void StartTest()
         {
+            try { var td = System.IO.Path.Combine(GuiDir, "tmp"); Directory.CreateDirectory(td); VideoNodeFile = System.IO.Path.Combine(td, "video-node.txt"); } catch { }
             if (ZapretCore.ServiceState() == "Running") { Toast("zapret работает как служба. Удали службу в «Сервис и диагностика», чтобы тестировать.", true); return; }
             var groups = Picked(E<Panel>("GroupChips"));
             var targets = TestTargets().Where(t => groups.Contains(t.Group)).ToList();
@@ -276,19 +277,43 @@ namespace ZapretCS
             catch { return "Timeout"; }
         }
         const string VideoNodeUrl = "video-node";
-        static string testVideoNode;
+        static string testVideoNode, VideoNodeFile;
         // адрес ближайшего видеосервера: redirector.googlevideo.com/report_mapping называет его (sn-xxxx)
         static string VideoNode(int timeout)
         {
             if (abortChecks) return null;
             try
             {
-                string o, err;
-                int code = RunCurl("-sS -m " + (timeout + 2) + " --connect-timeout " + Math.Min(3, timeout) + " \"https://redirector.googlevideo.com/report_mapping?di=no\"", (timeout + 6) * 1000, out o, out err);
-                if (code == int.MinValue) return null;
-                string sn = VideoNodeName(o);
-                if (sn == null) Log.Write("video node: exit=" + code + " " + (o.Length > 120 ? o.Substring(0, 120) : o).Trim() + " " + err.Trim());
-                return sn == null ? null : "https://rr1---" + sn + ".googlevideo.com/generate_204";
+                // https у некоторых провайдеров рвут (сброс соединения), а по http тот же ответ обычно проходит
+                string last = "";
+                foreach (var scheme in new[] { "https", "http" })
+                    for (int attempt = 0; attempt < 2 && !abortChecks; attempt++)
+                    {
+                        string o, err;
+                        int code = RunCurl("-sS -m " + (timeout + 3) + " --connect-timeout " + Math.Max(4, timeout) + " \"" + scheme + "://redirector.googlevideo.com/report_mapping?di=no\"", (timeout + 8) * 1000, out o, out err);
+                        if (code == int.MinValue) return null;
+                        string sn = VideoNodeName(o);
+                        if (sn != null)
+                        {
+                            try { if (VideoNodeFile != null) File.WriteAllText(VideoNodeFile, sn); } catch { }
+                            return "https://rr1---" + sn + ".googlevideo.com/generate_204";
+                        }
+                        last = scheme + " exit=" + code + " " + err.Trim();
+                        if (code == 35 || code == 6) break;   // сброс или нет DNS — повтор не поможет
+                        Thread.Sleep(700);
+                    }
+                // не узнали — берём сервер, найденный в прошлый раз (у провайдера он меняется редко)
+                try
+                {
+                    if (VideoNodeFile != null && File.Exists(VideoNodeFile))
+                    {
+                        string saved = File.ReadAllText(VideoNodeFile).Trim();
+                        if (Regex.IsMatch(saved, "^sn-[a-z0-9-]+$")) { Log.Write("video node: " + last + " → прошлый " + saved); return "https://rr1---" + saved + ".googlevideo.com/generate_204"; }
+                    }
+                }
+                catch { }
+                Log.Write("video node: " + last);
+                return null;
             }
             catch (Exception ex) { Log.Err("video node", ex); return null; }
         }
@@ -338,7 +363,7 @@ namespace ZapretCS
             ThreadPool.SetMinThreads(40, 40);
             bool first = true;
             testVideoNode = null;
-            if (targets.Any(t => t.Url == VideoNodeUrl)) { KillWinws(); testVideoNode = VideoNode(timeout); }
+            if (targets.Any(t => t.Url == VideoNodeUrl)) { KillWinws(); Thread.Sleep(1500); testVideoNode = VideoNode(timeout); }
             try
             {
                 foreach (var s in strategies)
