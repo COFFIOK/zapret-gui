@@ -61,6 +61,10 @@ namespace ZapretCS
                 if (v.StartsWith("PING:")) list.Add(new TestTarget { Name = m.Groups[1].Value, Ping = Regex.Replace(v, @"^PING:\s*", ""), Group = grp });
                 else list.Add(new TestTarget { Name = m.Groups[1].Value, Url = v, Ping = Regex.Replace(Regex.Replace(v, "^https?://", ""), "/.*$", ""), Group = grp });
             }
+            // настоящий видеосервер YouTube (у каждого провайдера свой): именно с него идут ролики,
+            // и его часто режут, даже когда сайт и redirector.googlevideo.com открываются
+            int yt = list.FindLastIndex(t => t.Group == "YouTube");
+            if (yt >= 0) list.Insert(yt + 1, new TestTarget { Name = "YouTubeVideoServer", Url = VideoNodeUrl, Group = "YouTube" });
             return list;
         }
         static string ShortName(string n) { var m = Regex.Match(n, @"^general\s*\((.+)\)$"); return m.Success ? m.Groups[1].Value : n; }
@@ -269,15 +273,51 @@ namespace ZapretCS
             try { using (var pg = new Ping()) { var r = pg.Send(host, 1000); return r.Status == IPStatus.Success ? r.RoundtripTime + " ms" : "Timeout"; } }
             catch { return "Timeout"; }
         }
+        const string VideoNodeUrl = "video-node";
+        // адрес ближайшего видеосервера: redirector.googlevideo.com/report_mapping называет его (sn-xxxx)
+        static string VideoNode(int timeout)
+        {
+            if (abortChecks) return null;
+            try
+            {
+                var psi = new ProcessStartInfo(CurlExe(), "-s -m " + (timeout + 2) + " --connect-timeout " + Math.Min(3, timeout) + " \"https://redirector.googlevideo.com/report_mapping?di=no\"")
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                using (var p = Process.Start(psi))
+                {
+                    lock (liveCurl) liveCurl.Add(p);
+                    try
+                    {
+                        p.StandardError.ReadToEndAsync();
+                        string o = p.StandardOutput.ReadToEnd();
+                        if (!p.WaitForExit((timeout + 6) * 1000)) { try { p.Kill(); } catch { } return null; }
+                        var m = Regex.Match(o, @"sn-[a-z0-9]+");
+                        return m.Success ? "https://rr1---" + m.Value + ".googlevideo.com/generate_204" : null;
+                    }
+                    finally { lock (liveCurl) liveCurl.Remove(p); }
+                }
+            }
+            catch (Exception ex) { Log.Err("video node", ex); return null; }
+        }
+
         static List<SiteResult> RunChecks(List<TestTarget> targets, int timeout)
         {
+            // видеосервер узнаём заново при каждой стратегии: без обхода его адрес часто не получить
+            string node = targets.Any(t => t.Url == VideoNodeUrl) ? VideoNode(timeout) : null;
             // все проверки идут параллельно (до 32 одновременно)
             var res = targets.Select(t => new SiteResult { Name = t.Name, Group = t.Group, Tokens = new string[3], IsUrl = t.Url != null }).ToList();
             var jobs = new List<Action>();
             for (int i = 0; i < targets.Count; i++)
             {
                 var t = targets[i]; var r = res[i];
-                if (t.Url != null) for (int k = 0; k < 3; k++) { int kk = k; jobs.Add(() => { var c = Curl(t.Url, kk, timeout); r.Tokens[kk] = c[0]; if (c[1].Length > 0) lock (r) r.Diag += (r.Diag.Length > 0 ? " | " : "") + c[1]; }); }
+                if (t.Url == VideoNodeUrl && node == null)
+                {
+                    // видеосервер не нашёлся — значит, до него не достучаться
+                    for (int k = 0; k < 3; k++) r.Tokens[k] = Kinds[k] + ":ERR";
+                    r.Diag = "не удалось узнать видеосервер (redirector.googlevideo.com/report_mapping)";
+                    continue;
+                }
+                string url = t.Url == VideoNodeUrl ? node : t.Url;
+                if (url != null) for (int k = 0; k < 3; k++) { int kk = k; jobs.Add(() => { var c = Curl(url, kk, timeout); r.Tokens[kk] = c[0]; if (c[1].Length > 0) lock (r) r.Diag += (r.Diag.Length > 0 ? " | " : "") + c[1]; }); }
                 if (t.Ping != null) jobs.Add(() => r.Ping = PingHost(t.Ping));
             }
             Parallel.ForEach(jobs, new ParallelOptions { MaxDegreeOfParallelism = 32 }, j => { if (!abortChecks) j(); });
