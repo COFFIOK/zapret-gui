@@ -180,7 +180,7 @@ namespace ZapretCS
                 mBusy = false;
                 Tb("MinesEndTitle").Text = Translate.T("Мина!");
                 Tb("MinesEndTitle").Foreground = Theme.B("#FF5E62");
-                Tb("MinesEndSub").Text = Translate.T("Не повезло — попробуй ещё раз");
+                Tb("MinesEndSub").Visibility = Visibility.Collapsed;
                 El("MinesEnd").Visibility = Visibility.Visible;
             })));
         }
@@ -347,6 +347,7 @@ namespace ZapretCS
             Tb("MinesEndTitle").Text = Translate.T(record ? "Новый рекорд!" : "Победа!");
             Tb("MinesEndTitle").Foreground = (Brush)Win.FindResource("Accent");
             Tb("MinesEndSub").Text = MinesSec(ms) + " " + Translate.T("сек") + " · " + pts + " " + Translate.T("очков");
+            Tb("MinesEndSub").Visibility = Visibility.Visible;
             El("MinesEnd").Visibility = Visibility.Visible;
             MinesMyBest();
             SendMinesScore(mLvl, ms);
@@ -414,12 +415,23 @@ namespace ZapretCS
                     string nick = Convert.ToString(r["nick"]);
                     string val = pts ? Convert.ToInt64(r["pts"]).ToString() : MinesSec(Convert.ToInt64(r["ms"]));
                     bool mine = me.Length >= 2 && string.Equals(nick, me, StringComparison.OrdinalIgnoreCase);
-                    var row = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
-                    var v = new TextBlock { Text = val, FontSize = 12, Foreground = Theme.B("#B8BDC9") };
+                    // 1 — золото, 2 — серебро, 3 — медь
+                    string medal = place == 1 ? "#FFC83D" : place == 2 ? "#C7CFDB" : place == 3 ? "#D98B4F" : null;
+                    var row = new DockPanel();
+                    var v = new TextBlock { Text = val, FontSize = 12, Foreground = medal != null ? Theme.B(medal) : Theme.B("#B8BDC9"), FontWeight = medal != null ? FontWeights.SemiBold : FontWeights.Normal };
                     DockPanel.SetDock(v, Dock.Right); row.Children.Add(v);
-                    row.Children.Add(new TextBlock { Text = place.ToString(), Width = 24, FontSize = 12, Foreground = place <= 3 ? (Brush)Win.FindResource("Accent") : Theme.B("#5A6070"), FontWeight = place <= 3 ? FontWeights.SemiBold : FontWeights.Normal });
+                    row.Children.Add(new TextBlock { Text = place.ToString(), Width = 22, FontSize = 12, Foreground = medal != null ? Theme.B(medal) : Theme.B("#5A6070"), FontWeight = medal != null ? FontWeights.Bold : FontWeights.Normal });
                     row.Children.Add(new TextBlock { Text = nick, FontSize = 12, Foreground = mine ? (Brush)Win.FindResource("Accent") : Theme.B("#E6E8EE"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 0) });
-                    list.Children.Add(row);
+                    var cell = new Border { Child = row, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 0, 3) };
+                    if (medal != null)
+                    {
+                        var c = (Color)ColorConverter.ConvertFromString(medal);
+                        cell.Background = new SolidColorBrush(Color.FromArgb(0x26, c.R, c.G, c.B));
+                        cell.BorderBrush = new SolidColorBrush(c);
+                        cell.BorderThickness = new Thickness(2, 0, 0, 0);
+                    }
+                    else cell.Padding = new Thickness(10, 3, 8, 3);
+                    list.Children.Add(cell);
                 }
             });
         }
