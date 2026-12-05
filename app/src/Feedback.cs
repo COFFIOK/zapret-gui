@@ -34,6 +34,20 @@ namespace ZapretCS
         {
             Btn("FbBtn").Click += (s, e) => Safe(() => { CloseSettings(); After(200, OpenFeedback); });
             Btn("ChatBtn").Click += (s, e) => Safe(() => { if (El("SettingsOverlay").Visibility == Visibility.Visible) { CloseSettings(); After(200, OpenFeedback); } else OpenFeedback(); });
+
+            // пока чат открыт — проверяем ответы часто; в фоне — редко и только если человек уже писал
+            fbFastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+            fbFastTimer.Tick += (s, e) => LoadChat(true);
+            fbSlowTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+            fbSlowTimer.Tick += (s, e) => CheckReplies();
+            fbSlowTimer.Start();
+            After(15000, CheckReplies);
+            // всё внутри окна чата — когда окно впервые понадобится
+            OnPart("Fb", WireFeedbackPanel);
+        }
+
+        void WireFeedbackPanel()
+        {
             Btn("FbClose").Click += (s, e) => CloseFeedback();
             El("FbDim").MouseLeftButtonUp += (s, e) => { if (!fbSending) CloseFeedback(); };
             var text = E<TextBox>("FbText");
@@ -73,15 +87,7 @@ namespace ZapretCS
             nick.KeyDown += (s, e) => { if (e.Key == Key.Enter) Safe(SaveNick); };
             Btn("FbNickSave").Click += (s, e) => Safe(SaveNick);
             El("FbNickEdit").MouseLeftButtonUp += (s, e) => { fbEditNick = true; nick.Text = S.Str("chatNick", ""); UpdateChatUi(); nick.Focus(); nick.SelectAll(); };
-            Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && El("FbOverlay").Visibility == Visibility.Visible && !fbSending) CloseFeedback(); };
-
-            // пока чат открыт — проверяем ответы часто; в фоне — редко и только если человек уже писал
-            fbFastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
-            fbFastTimer.Tick += (s, e) => LoadChat(true);
-            fbSlowTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
-            fbSlowTimer.Tick += (s, e) => CheckReplies();
-            fbSlowTimer.Start();
-            After(15000, CheckReplies);
+            Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && Shown("FbOverlay") && !fbSending) CloseFeedback(); };
         }
 
         void OpenFeedback()
@@ -152,15 +158,7 @@ namespace ZapretCS
         // ---- сеть ----
         static Dictionary<string, object> ChatPost(string path, Dictionary<string, object> body)
         {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-            var req = (HttpWebRequest)WebRequest.Create(ShareServer + path);
-            req.Method = "POST"; req.UserAgent = "ZapretGUI/" + AppVersion; req.Timeout = 15000; req.ReadWriteTimeout = 15000;
-            req.ContentType = "application/json; charset=utf-8";
-            var data = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(body)); req.ContentLength = data.Length;
-            using (var st = req.GetRequestStream()) st.Write(data, 0, data.Length);
-            using (var r = req.GetResponse())
-            using (var sr = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
-                return new JavaScriptSerializer().DeserializeObject(sr.ReadToEnd()) as Dictionary<string, object>;
+            return Net.PostJson(ShareServer + path, body);
         }
 
         // загрузить новые сообщения (seen — чат открыт, ответы считаются прочитанными)
@@ -236,13 +234,12 @@ namespace ZapretCS
                     if (img != null) body["img"] = UploadChatImage(id, img);
                     ChatPost("/chat/send", body);
                 }
-                catch (WebException ex)
+                catch (HttpError ex)
                 {
-                    var r = ex.Response as HttpWebResponse;
-                    int code = r != null ? (int)r.StatusCode : 0;
+                    int code = ex.Status;
                     if (code == 403)
                     {
-                        try { using (var sr = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) ban = new JavaScriptSerializer().DeserializeObject(sr.ReadToEnd()); } catch { }
+                        try { ban = new JavaScriptSerializer().DeserializeObject(ex.Body); } catch { }
                         err = "Ты не можешь писать в чат";
                     }
                     else err = code == 429 ? "Слишком много сообщений — попробуй позже" : code == 413 || code == 415 ? "Картинка не подошла — попробуй другую" : "Не получилось отправить — проверь интернет";

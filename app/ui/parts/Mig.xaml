@@ -1,0 +1,72 @@
+<!-- Перенос настроек -->
+<Grid x:Name="MigOverlay" Grid.RowSpan="2" Visibility="Collapsed">
+  <Border x:Name="MigDim" Background="#C0090A0D" Opacity="0"/>
+  <Grid x:Name="MigPanel" Width="600" Margin="0,22" Opacity="0" RenderTransformOrigin="0.5,0.5">
+    <Grid.RenderTransform><ScaleTransform x:Name="MigScale" ScaleX="0.94" ScaleY="0.94"/></Grid.RenderTransform>
+    <!-- жёсткая пиксельная тень отдельным слоем: дешевле, чем эффект тени -->
+    <Border Background="#99000000" Margin="7,7,-7,-7" IsHitTestVisible="False"/>
+    <Border Background="#171A21" BorderBrush="#2A2E38" BorderThickness="2">
+      <Grid Margin="26,18,26,20">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,16">
+          <Button x:Name="MigClose" DockPanel.Dock="Right" Style="{StaticResource TitleBtn}"><Path Data="{StaticResource PxX}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="None" SnapsToDevicePixels="True"/></Button>
+          <StackPanel>
+            <TextBlock Text="Перенос настроек" Style="{StaticResource PxText}" FontSize="22.22"/>
+            <TextBlock Text="Твои сайты, группы и настройки переедут в новую версию zapret" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
+
+        <Grid x:Name="MigCards" Grid.Row="1" Margin="0,0,0,14">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Border Background="#1E2129" Padding="14,12" BorderBrush="#2A2E38" BorderThickness="2">
+            <StackPanel>
+              <TextBlock Text="ОТКУДА · старая" FontSize="10.5" FontWeight="SemiBold" Foreground="#5A6070" Margin="2,0,0,8"/>
+              <ComboBox x:Name="MigFromBox"/>
+            </StackPanel>
+          </Border>
+          <Canvas Grid.Column="1" Height="10" Width="60" ClipToBounds="True" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <StackPanel.RenderTransform><TranslateTransform x:Name="MigDotsT" X="-40"/></StackPanel.RenderTransform>
+              <Rectangle Width="6" Height="6" Fill="#3DDC97" Margin="0,2,14,2" Opacity="0.35"/>
+              <Rectangle Width="6" Height="6" Fill="#3DDC97" Margin="0,2,14,2" Opacity="0.6"/>
+              <Rectangle Width="6" Height="6" Fill="#3DDC97" Margin="0,2,14,2" Opacity="1"/>
+              <Rectangle Width="6" Height="6" Fill="#3DDC97" Margin="0,2,14,2" Opacity="0.35"/>
+              <Rectangle Width="6" Height="6" Fill="#3DDC97" Margin="0,2,14,2" Opacity="0.6"/>
+              <Rectangle Width="6" Height="6" Fill="#3DDC97" Margin="0,2,14,2" Opacity="1"/>
+            </StackPanel>
+          </Canvas>
+          <Border Grid.Column="2" Background="#1A2621" Padding="14,12" BorderBrush="#2D5A47" BorderThickness="1">
+            <Border.Effect><DropShadowEffect x:Name="MigToGlow" Color="#3DDC97" BlurRadius="0" ShadowDepth="0" Opacity="0.7"/></Border.Effect>
+            <StackPanel>
+              <TextBlock Text="КУДА · новая" FontSize="10.5" FontWeight="SemiBold" Foreground="#5A9C80" Margin="2,0,0,8"/>
+              <ComboBox x:Name="MigToBox"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+
+        <ScrollViewer x:Name="MigScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="MigSteps" Margin="0,0,6,0"/>
+        </ScrollViewer>
+        <StackPanel x:Name="MigEmpty" Grid.Row="2" Panel.ZIndex="5" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
+          <TextBlock Text="📦" FontFamily="Segoe UI Emoji" FontSize="40" HorizontalAlignment="Center"/>
+          <TextBlock Text="Новая версия zapret не найдена" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
+          <TextBlock Text="Скачай новую версию и распакуй её в папку Zapret рядом с текущей. Потом открой это окно снова." Foreground="{StaticResource Muted}"
+                     FontSize="12.5" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="380"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+            <Button x:Name="MigOpenFolder" Style="{StaticResource Btn}" Content="Открыть папку Zapret" Margin="0,0,8,0"/>
+            <Button x:Name="MigDemo" Style="{StaticResource AccentBtn}" Content="Посмотреть демо"/>
+          </StackPanel>
+        </StackPanel>
+
+        <DockPanel Grid.Row="3" Margin="0,14,0,0">
+          <Button x:Name="MigRun" DockPanel.Dock="Right" Style="{StaticResource AccentBtn}" Content="Перенести" Padding="22,10" MinWidth="140"/>
+          <TextBlock x:Name="MigDone" Text="Готово! Оригиналы файлов автора сохранены как .bak" Foreground="#7FE8B8" FontSize="12.5"
+                     VerticalAlignment="Center" Visibility="Collapsed" Opacity="0" TextWrapping="Wrap"/>
+        </DockPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Grid>

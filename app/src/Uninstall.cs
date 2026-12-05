@@ -23,6 +23,11 @@ namespace ZapretCS
                 if (!InHome) { Toast("Удаление доступно только для установленного Zapret", true); return; }
                 CloseSettings(); OpenUninstall();
             });
+            OnPart("Uninst", WireUninstallPanel);
+        }
+
+        void WireUninstallPanel()
+        {
             El("UnKeep").MouseLeftButtonUp += (s, e) => { if (!unBusy) SetUnChoice(true); };
             El("UnAll").MouseLeftButtonUp += (s, e) => { if (!unBusy) SetUnChoice(false); };
             Btn("UninstClose").Click += (s, e) => { if (!unBusy) CloseOverlay("Uninst"); };

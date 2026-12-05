@@ -1,0 +1,57 @@
+<!-- Поделиться / Вставить -->
+<Grid x:Name="ShareOverlay" Grid.RowSpan="2" Visibility="Collapsed">
+  <Border x:Name="ShareDim" Background="#C0090A0D" Opacity="0"/>
+  <Grid x:Name="SharePanel" Width="560" Margin="0,22" Opacity="0" RenderTransformOrigin="0.5,0.5">
+    <Grid.RenderTransform><ScaleTransform x:Name="ShareScale" ScaleX="0.94" ScaleY="0.94"/></Grid.RenderTransform>
+    <!-- жёсткая пиксельная тень отдельным слоем: дешевле, чем эффект тени -->
+    <Border Background="#99000000" Margin="7,7,-7,-7" IsHitTestVisible="False"/>
+    <Border Background="#171A21" BorderBrush="#2A2E38" BorderThickness="2">
+      <Grid Margin="26,18,26,20">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,12">
+          <Button x:Name="ShareClose" DockPanel.Dock="Right" Style="{StaticResource TitleBtn}"><Path Data="{StaticResource PxX}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="None" SnapsToDevicePixels="True"/></Button>
+          <StackPanel>
+            <TextBlock x:Name="ShareTitle" Style="{StaticResource PxText}" FontSize="22.22"/>
+            <TextBlock x:Name="ShareSub" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </DockPanel>
+        <DockPanel x:Name="ShareCountRow" Grid.Row="1" Margin="2,0,8,8">
+          <TextBlock x:Name="ShareAll" DockPanel.Dock="Right" Text="Снять все" Foreground="#7FE8B8" FontSize="12" Cursor="Hand"/>
+          <TextBlock x:Name="ShareCount" Foreground="{StaticResource Muted}" FontSize="12"/>
+        </DockPanel>
+        <Border x:Name="ShareListBox" Grid.Row="2" Background="#1E2129" BorderBrush="#262A33" BorderThickness="1" Padding="6">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ShareList" Margin="8,6,10,6"/>
+          </ScrollViewer>
+        </Border>
+        <!-- готовый код -->
+        <StackPanel x:Name="ShareCodeView" Grid.Row="2" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,0,0,10">
+          <TextBlock Text="Код для друга" Foreground="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Center"/>
+          <Border x:Name="ShareCodeCard" Background="#1B3329" BorderBrush="#2D5A47" BorderThickness="1" Padding="34,14,34,16"
+                  HorizontalAlignment="Center" Margin="0,12,0,12" Cursor="Hand" ToolTip="Нажми, чтобы скопировать" RenderTransformOrigin="0.5,0.5">
+            <Border.RenderTransform><ScaleTransform x:Name="ShareCodeScale"/></Border.RenderTransform>
+            <TextBlock x:Name="ShareCodeText" FontFamily="Consolas" FontSize="44" FontWeight="Bold" Foreground="#3DDC97"/>
+          </Border>
+          <TextBlock x:Name="ShareCodeInfo" Foreground="{StaticResource Muted}" FontSize="12.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="400"/>
+        </StackPanel>
+        <!-- ввод кода -->
+        <StackPanel x:Name="ShareEnterView" Grid.Row="2" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,0,0,10">
+          <TextBlock Text="Введи код, который прислал друг" FontSize="14" HorizontalAlignment="Center"/>
+          <Border x:Name="ShareCodeBoxWrap" Width="300" Height="66" Background="#22262F" BorderBrush="#2E3340" BorderThickness="1" Margin="0,14,0,10">
+            <TextBox x:Name="ShareCodeBox" Background="Transparent" BorderThickness="0" Foreground="#E6E8EE" CaretBrush="#3DDC97"
+                     FontFamily="Consolas" FontSize="32" FontWeight="Bold" HorizontalContentAlignment="Center" VerticalAlignment="Center"
+                     CharacterCasing="Upper" MaxLength="9"/>
+          </Border>
+          <TextBlock x:Name="ShareEnterMsg" Foreground="{StaticResource Muted}" FontSize="12.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="400" MinHeight="18"/>
+          <TextBlock x:Name="SharePasteList" Text="Прислали список текстом? Скопируй его и нажми сюда" Foreground="#7FE8B8" FontSize="12" Cursor="Hand"
+                     HorizontalAlignment="Center" Margin="0,22,0,0"/>
+        </StackPanel>
+        <DockPanel Grid.Row="3" Margin="0,14,0,0">
+          <Button x:Name="ShareGo" DockPanel.Dock="Right" Style="{StaticResource AccentBtn}" Padding="22,10" MinWidth="150"/>
+          <Button x:Name="ShareAlt" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="16,10" Margin="0,0,10,0" Visibility="Collapsed"/>
+          <TextBlock/>
+        </DockPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Grid>

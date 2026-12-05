@@ -343,16 +343,41 @@ namespace ZapretCS
         public void Wake() { wake.Set(); }
         public void Stop() { stop = true; wake.Set(); }
 
+        // запущенные zapret и прокси: Windows сама сообщает, когда процесс закрылся (Exited), — опрашивать часто не нужно
+        readonly Dictionary<int, Process> watched = new Dictionary<int, Process>();
+        void Watch(Process[] ps)
+        {
+            foreach (var p in ps)
+            {
+                bool keep = false;
+                try
+                {
+                    lock (watched)
+                        if (!watched.ContainsKey(p.Id))
+                        {
+                            int id = p.Id;
+                            p.EnableRaisingEvents = true;
+                            p.Exited += (s, e) => { lock (watched) { Process q; if (watched.TryGetValue(id, out q)) { watched.Remove(id); q.Dispose(); } } wake.Set(); };
+                            watched[id] = p; keep = true;
+                        }
+                }
+                catch { }   // нет доступа к процессу — его заметит обычный опрос
+                if (!keep) p.Dispose();
+            }
+        }
+
         public void SampleNow()
         {
             long t0 = DateTime.UtcNow.Ticks;
-            string name; bool w = ZapretCore.RunningInfo(out name);
+            string name = null; var wps = ZapretCore.Procs(); bool w = wps.Length > 0;
+            foreach (var p in wps) { try { var m = Regex.Match(p.MainWindowTitle ?? "", @"^zapret:\s*(.+)$"); if (m.Success) name = m.Groups[1].Value.Trim(); } catch { } }
+            Watch(wps);
             string svc = ZapretCore.ServiceState(), svcName = null;
             if (svc == "Running")
             {
                 try { using (var k = Registry.LocalMachine.OpenSubKey("System\\CurrentControlSet\\Services\\zapret")) if (k != null) svcName = k.GetValue("zapret-discord-youtube") as string; } catch (Exception logEx) { Log.Err("service name", logEx); }
             }
-            var tgp = Process.GetProcessesByName("TgWsProxy_windows"); bool tg = tgp.Length > 0; foreach (var p in tgp) p.Dispose();
+            var tgp = Process.GetProcessesByName("TgWsProxy_windows"); bool tg = tgp.Length > 0; Watch(tgp);
             bool conn = false;
             if (tg)
             {
@@ -380,8 +405,9 @@ namespace ZapretCS
             while (!stop)
             {
                 try { SampleNow(); } catch (Exception ex) { Log.Write("monitor: " + ex.Message); }
-                // переключение — часто; окно открыто — раз в 3 с; свёрнуто или в фоне — раз в 10 с
-                int wait = Fast ? 300 : (Idle ? 10000 : 3000);
+                // переключение — часто; окно открыто — раз в 3 с; свёрнуто или в фоне — раз в 30 с
+                // (закрытие zapret и прокси приходит сразу через Exited, опрос нужен только чтобы заметить запуск со стороны)
+                int wait = Fast ? 300 : (Idle ? 30000 : 3000);
                 wake.WaitOne(wait);
             }
         }

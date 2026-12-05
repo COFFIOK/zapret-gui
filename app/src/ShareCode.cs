@@ -41,28 +41,7 @@ namespace ZapretCS
         // ---- сеть (в фоновом потоке) ----
         static string Http(string method, string path, string body, out int status)
         {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-            var req = (HttpWebRequest)WebRequest.Create(ShareServer + path);
-            req.Method = method; req.UserAgent = "ZapretGUI/" + AppVersion; req.Timeout = 12000; req.ReadWriteTimeout = 12000;
-            if (body != null)
-            {
-                var data = Encoding.UTF8.GetBytes(body);
-                req.ContentType = "application/json; charset=utf-8"; req.ContentLength = data.Length;
-                using (var s = req.GetRequestStream()) s.Write(data, 0, data.Length);
-            }
-            HttpWebResponse resp;
-            try { resp = (HttpWebResponse)req.GetResponse(); }
-            catch (WebException ex)
-            {
-                resp = ex.Response as HttpWebResponse;
-                if (resp == null) throw;
-            }
-            using (resp)
-            using (var r = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-            {
-                status = (int)resp.StatusCode;
-                return r.ReadToEnd();
-            }
+            return Net.Send(method, ShareServer + path, body, 12000, out status);
         }
 
         void InBackground(Action work)

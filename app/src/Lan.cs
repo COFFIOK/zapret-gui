@@ -365,8 +365,23 @@ namespace ZapretCS
             lanTimer.Tick += (s, e) => LanPoll();
 
             Btn("LanBtn").Click += (s, e) => Safe(OpenLan);
+
+            // доступ только через «Бета-тестирование» в настройках
+            var beta = E<CheckBox>("BetaToggle");
+            beta.IsChecked = S.Bool("betaLan");
+            El("LanBtn").Visibility = S.Bool("betaLan") ? Visibility.Visible : Visibility.Collapsed;
+            beta.Click += (s, e) => Safe(() => SetBeta(beta.IsChecked == true));
+
+            // выход из Zapret — сеть выключается (закрытие в трей сеть не трогает)
+            Win.Closed += (s, e) => { try { LanSpeed.StopServe(); LanEt.Stop(); } catch (Exception logEx) { Log.Err("lan stop", logEx); } };
+            // всё внутри окна сети — когда окно впервые понадобится
+            OnPart("Lan", WireLanPanel);
+        }
+
+        void WireLanPanel()
+        {
             Btn("LanClose").Click += (s, e) => Safe(() => CloseOverlay("Lan"));
-            Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && El("LanOverlay").Visibility == Visibility.Visible) CloseOverlay("Lan"); };
+            Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && Shown("LanOverlay")) CloseOverlay("Lan"); };
             Btn("LanCreate").Click += (s, e) => Safe(() => LanJoin(LanRoom.NewCode()));
             Btn("LanJoin").Click += (s, e) => Safe(LanJoinTyped);
             Btn("LanLeave").Click += (s, e) => Safe(LanLeave);
@@ -399,15 +414,6 @@ namespace ZapretCS
                 string ip = E<TextBlock>("LanMyIp").Text;
                 if (Regex.IsMatch(ip, @"^\d")) { LanCopyText(ip); LanStatus("Адрес скопирован", "#3DDC97"); }
             };
-
-            // доступ только через «Бета-тестирование» в настройках
-            var beta = E<CheckBox>("BetaToggle");
-            beta.IsChecked = S.Bool("betaLan");
-            El("LanBtn").Visibility = S.Bool("betaLan") ? Visibility.Visible : Visibility.Collapsed;
-            beta.Click += (s, e) => Safe(() => SetBeta(beta.IsChecked == true));
-
-            // выход из Zapret — сеть выключается (закрытие в трей сеть не трогает)
-            Win.Closed += (s, e) => { try { LanSpeed.StopServe(); LanEt.Stop(); } catch (Exception logEx) { Log.Err("lan stop", logEx); } };
             LanStatus(LanEt.Installed ? "Готово к подключению" : "EasyTier скачается при первом подключении (≈30 МБ)", "#8A90A0");
             LanShowRoom(false, false);
         }

@@ -31,9 +31,11 @@ namespace ZapretCS
                     // таймер состояния не трогаем: из трея можно включить zapret, и окно должно это заметить
                     PauseGlow();
                     Mon.Idle = true;
+                    // окно в трее: строка состояния Telegram-прокси не видна — её таймер не нужен
+                    if (tgTimer != null && !tgDownloading) tgTimer.Stop();
                     trimTimer.Stop(); trimTimer.Start();
                 }
-                else Mon.Wake();
+                else { Mon.Wake(); if (tgTimer != null && !tgTimer.IsEnabled) tgTimer.Start(); }
             };
             Win.StateChanged += (s, e) => { if (Win.WindowState == WindowState.Minimized) { trimTimer.Stop(); trimTimer.Start(); } };
         }

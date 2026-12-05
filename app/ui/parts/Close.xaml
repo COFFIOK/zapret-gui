@@ -1,0 +1,38 @@
+<!-- Что делать по ✕ -->
+<Grid x:Name="CloseOverlay" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="50">
+  <Border x:Name="CloseDim" Background="#C0090A0D" Opacity="0"/>
+  <Grid x:Name="ClosePanel" Width="420" VerticalAlignment="Center" Opacity="0" RenderTransformOrigin="0.5,0.5">
+    <Grid.RenderTransform><ScaleTransform x:Name="CloseScale" ScaleX="0.94" ScaleY="0.94"/></Grid.RenderTransform>
+    <!-- жёсткая пиксельная тень отдельным слоем: дешевле, чем эффект тени -->
+    <Border Background="#99000000" Margin="7,7,-7,-7" IsHitTestVisible="False"/>
+    <Border Background="#171A21" BorderBrush="#2A2E38" BorderThickness="2">
+      <StackPanel Margin="24,18,24,22">
+        <DockPanel Margin="0,0,0,6">
+          <Button x:Name="CloseAskX" DockPanel.Dock="Right" Style="{StaticResource TitleBtn}"><Path Data="{StaticResource PxX}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="None" SnapsToDevicePixels="True"/></Button>
+          <TextBlock Text="Закрыть Zapret?" Style="{StaticResource PxText}" FontSize="22.22" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock Text="Выбор запомнится. Поменять можно в настройках → Запуск." Foreground="#8A90A0" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,16"/>
+        <Button x:Name="CloseToTray" Style="{StaticResource Btn}" Padding="14,12" Margin="0,0,0,8">
+          <Grid Width="330">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#3DDC97" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1">
+              <TextBlock Text="Свернуть в трей" FontSize="14" FontWeight="SemiBold"/>
+              <TextBlock Text="Значок останется рядом с часами, zapret и Telegram продолжат работать" Foreground="#8A90A0" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+          </Grid>
+        </Button>
+        <Button x:Name="CloseToExit" Style="{StaticResource Btn}" Padding="14,12">
+          <Grid Width="330">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FF8C99" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1">
+              <TextBlock Text="Закрыть полностью" FontSize="14" FontWeight="SemiBold"/>
+              <TextBlock Text="Окно и значок закроются. Включённый zapret продолжит работать" Foreground="#8A90A0" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+          </Grid>
+        </Button>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Grid>

@@ -35,11 +35,15 @@ namespace ZapretCS
         internal static Window BuildWindowForTest(string fontUri)
         {
             Theme.Init("dark", "#3DDC97");
-            return (Window)XamlReader.Parse(Theme.Apply(Res("Main.xaml")).Replace("PXFONT", fontUri));
+            // так же, как в приложении: редкие панели — заглушки, потом разбираются отдельно (проверяем именно этот путь)
+            var frags = new Dictionary<string, string>();
+            var w = (Window)XamlReader.Parse(Theme.Apply(ComposeXaml((n, f) => { if (!LazyParts.Contains(n)) return null; frags[n] = f; return HostFor(n, f); })).Replace("PXFONT", fontUri));
+            foreach (var kv in frags) ParsePart(w, kv.Key, kv.Value, fontUri);
+            return w;
         }
     }
 
-    class SelfTestRun
+    partial class SelfTestRun
     {
         readonly string dir;
         readonly List<string> lines = new List<string>();
@@ -69,7 +73,7 @@ namespace ZapretCS
         public void Save()
         {
             var head = new List<string> { "Zapret GUI " + MainUi.AppVersion + " — самопроверка интерфейса " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
-                Count == 0 ? "Проблем не найдено." : "Найдено проблем: " + Count, "" };
+                Count == 0 ? "Проблем не найдено." : "Найдено проблем: " + Count, "Проверок логики: " + logicChecks + ", отложенных панелей: " + MainUi.LazyCount, "" };
             File.WriteAllLines(Path.Combine(dir, "report.txt"), head.Concat(lines).Concat(info.Count > 0 ? new[] { "", "Подробности:" }.Concat(info) : info), new UTF8Encoding(true));
         }
 
@@ -85,6 +89,7 @@ namespace ZapretCS
 
         public void Run()
         {
+            Logic();   // сначала логика без окна (SelfTestLogic.cs)
             string font = FontUri();
             foreach (var l in new[] { "ru", "en" })
             {

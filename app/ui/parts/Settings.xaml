@@ -1,0 +1,266 @@
+<!-- Панель настроек -->
+<Grid x:Name="SettingsOverlay" Grid.RowSpan="2" Visibility="Collapsed">
+  <Border x:Name="Dim" Background="#B0090A0D" Opacity="0"/>
+  <Border x:Name="SettingsPanel" HorizontalAlignment="Right" Width="600" Background="#171A21"
+          BorderBrush="#2E3340" BorderThickness="2,0,0,0">
+    <Border.RenderTransform><TranslateTransform x:Name="SettingsShift" X="620"/></Border.RenderTransform>
+    <Grid Margin="22,18,22,20">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <DockPanel Margin="0,0,0,18">
+        <Button x:Name="SettingsClose" DockPanel.Dock="Right" Style="{StaticResource TitleBtn}"><Path Data="{StaticResource PxX}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="None" SnapsToDevicePixels="True"/></Button>
+        <TextBlock Text="Настройки" Style="{StaticResource PxText}" FontSize="22.22" VerticalAlignment="Center"/>
+      </DockPanel>
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="168"/><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+        <!-- Вкладки -->
+        <StackPanel x:Name="SetNav">
+          <RadioButton x:Name="Nav0" Style="{StaticResource NavItem}" Tag="0" IsChecked="True">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center"/><TextBlock Text="Обход" VerticalAlignment="Center"/></StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="Nav1" Style="{StaticResource NavItem}" Tag="1">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7E8;" FontFamily="Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center"/><TextBlock Text="Запуск" VerticalAlignment="Center"/></StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="Nav2" Style="{StaticResource NavItem}" Tag="2">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center"/><TextBlock Text="Вид" VerticalAlignment="Center"/></StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="Nav3" Style="{StaticResource NavItem}" Tag="3">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center"/><TextBlock Text="Инструменты" VerticalAlignment="Center"/></StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="Nav4" Style="{StaticResource NavItem}" Tag="4">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center"/><TextBlock Text="О программе" VerticalAlignment="Center"/></StackPanel>
+          </RadioButton>
+        </StackPanel>
+
+        <!-- Содержимое вкладок -->
+        <Grid x:Name="SetPages" Grid.Column="2">
+          <!-- 0: Обход -->
+          <StackPanel x:Name="SetPage0">
+            <TextBlock Text="Обход" Style="{StaticResource PxText}" FontSize="22.22" Margin="0,0,0,4"/>
+            <TextBlock Text="как zapret обходит блокировки" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,0,0,16"/>
+            <Border Style="{StaticResource SetCard}">
+              <StackPanel>
+                <Grid Margin="0,0,0,12">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Игровой фильтр" FontSize="13"/>
+                    <TextBlock Text="обход для игр (порты 1024+)" Foreground="{StaticResource Muted}" FontSize="11"/>
+                  </StackPanel>
+                  <ComboBox x:Name="GameBox" Grid.Column="1">
+                    <ComboBoxItem Tag="disabled">Выключен</ComboBoxItem>
+                    <ComboBoxItem Tag="all">TCP и UDP</ComboBoxItem>
+                    <ComboBoxItem Tag="tcp">Только TCP</ComboBoxItem>
+                    <ComboBoxItem Tag="udp">Только UDP</ComboBoxItem>
+                  </ComboBox>
+                </Grid>
+                <Grid x:Name="YtWsRow" Margin="0,0,0,12">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="YouTube WS" FontSize="13"/>
+                    <TextBlock Text="ускоряет видео YouTube" Foreground="{StaticResource Muted}" FontSize="11"/>
+                  </StackPanel>
+                  <ComboBox x:Name="YtWsBox" Grid.Column="1">
+                    <ComboBoxItem Tag="disabled">Выключен</ComboBoxItem>
+                    <ComboBoxItem Tag="ws-disorder">ws-disorder</ComboBoxItem>
+                    <ComboBoxItem Tag="ws-disorder2">ws-disorder2</ComboBoxItem>
+                    <ComboBoxItem Tag="ws-fake">ws-fake</ComboBoxItem>
+                  </ComboBox>
+                </Grid>
+                <Grid Margin="0,0,0,12">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="IPSet фильтр" FontSize="13"/>
+                    <TextBlock Text="обход по списку IP-адресов" Foreground="{StaticResource Muted}" FontSize="11"/>
+                  </StackPanel>
+                  <ComboBox x:Name="IpsetBox" Grid.Column="1">
+                    <ComboBoxItem Tag="loaded">По списку</ComboBoxItem>
+                    <ComboBoxItem Tag="none">Выключен</ComboBoxItem>
+                    <ComboBoxItem Tag="any">Все IP</ComboBoxItem>
+                  </ComboBox>
+                </Grid>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Показывать окно zapret" FontSize="13"/>
+                    <TextBlock Text="чёрное окно с логом; обычно не нужно" Foreground="{StaticResource Muted}" FontSize="11"/>
+                  </StackPanel>
+                  <CheckBox x:Name="WinToggle" Grid.Column="1" Style="{StaticResource Toggle}" VerticalAlignment="Center"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <!-- запасные стратегии: включаются сами, если основная перестала работать -->
+            <Border Style="{StaticResource SetCard}" Margin="0,12,0,0">
+              <StackPanel>
+                <Grid Margin="0,0,0,12">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Запасная стратегия" FontSize="13"/>
+                    <TextBlock Text="если основная не работает" Foreground="{StaticResource Muted}" FontSize="11"/>
+                  </StackPanel>
+                  <ComboBox x:Name="Fallback1Box" Grid.Column="1"/>
+                </Grid>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Вторая запасная" FontSize="13"/>
+                    <TextBlock Text="если не помогла первая" Foreground="{StaticResource Muted}" FontSize="11"/>
+                  </StackPanel>
+                  <ComboBox x:Name="Fallback2Box" Grid.Column="1"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- 1: Запуск -->
+          <StackPanel x:Name="SetPage1" Visibility="Collapsed">
+            <TextBlock Text="Запуск" Style="{StaticResource PxText}" FontSize="22.22" Margin="0,0,0,4"/>
+            <TextBlock Text="как открывается приложение" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,0,0,16"/>
+            <Border Style="{StaticResource SetCard}">
+              <StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Проверять обновления при запуске" FontSize="13"/>
+                    <TextBlock Text="приложения и zapret" Foreground="{StaticResource Muted}" FontSize="11"/>
+                  </StackPanel>
+                  <CheckBox x:Name="UpdToggle" Grid.Column="1" Style="{StaticResource Toggle}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SetCard}" Margin="0,10,0,0">
+              <StackPanel>
+                <Grid Margin="0,0,0,12">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Запускать вместе с Windows" FontSize="13"/>
+                    <TextBlock Text="Zapret откроется в трее и сам включит zapret" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <CheckBox x:Name="AutoRunToggle" Grid.Column="1" Style="{StaticResource Toggle}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                </Grid>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="200"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock Text="Кнопка ✕" FontSize="13"/>
+                    <TextBlock Text="что делать при закрытии окна" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <ComboBox x:Name="CloseBox" Grid.Column="1" VerticalAlignment="Center">
+                    <ComboBoxItem Tag="ask">Спрашивать</ComboBoxItem>
+                    <ComboBoxItem Tag="tray">Сворачивать в трей</ComboBoxItem>
+                    <ComboBoxItem Tag="exit">Закрывать полностью</ComboBoxItem>
+                  </ComboBox>
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- 2: Вид -->
+          <StackPanel x:Name="SetPage2" Visibility="Collapsed">
+            <TextBlock Text="Вид" Style="{StaticResource PxText}" FontSize="22.22" Margin="0,0,0,4"/>
+            <TextBlock Text="применяется сразу, окно перезапустится" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,0,0,16"/>
+            <Border Style="{StaticResource SetCard}">
+              <StackPanel>
+                <Grid Margin="0,0,0,12">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Тема" FontSize="13" VerticalAlignment="Center"/>
+                  <ComboBox x:Name="ThemeBox" Grid.Column="1">
+                    <ComboBoxItem Tag="dark">Тёмная</ComboBoxItem>
+                    <ComboBoxItem Tag="light">Светлая</ComboBoxItem>
+                  </ComboBox>
+                </Grid>
+                <Grid Margin="0,0,0,12">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Язык" FontSize="13" VerticalAlignment="Center"/>
+                  <ComboBox x:Name="LangBox" Grid.Column="1">
+                    <ComboBoxItem Tag="ru">Русский</ComboBoxItem>
+                    <ComboBoxItem Tag="en">English</ComboBoxItem>
+                  </ComboBox>
+                </Grid>
+                <TextBlock Text="Акцентный цвет" FontSize="13" Margin="0,2,0,8"/>
+                <WrapPanel x:Name="AccentPanel" Margin="-4,0,0,0"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SetCard}" Margin="0,10,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                  <TextBlock FontSize="13"><Run Text="&#xEC0A;" FontFamily="Segoe MDL2 Assets" Foreground="#3DDC97"/><Run Text="  Режим экономии"/></TextBlock>
+                  <TextBlock Text="без анимаций и эффектов — меньше нагрузка на компьютер и батарею ноутбука. Всё работает как обычно" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+                <CheckBox x:Name="EcoToggle" Grid.Column="1" Style="{StaticResource Toggle}" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <Border Style="{StaticResource SetCard}" Margin="0,10,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock FontSize="13"><Run Text="&#xE968;" FontFamily="Segoe MDL2 Assets" Foreground="#3DDC97"/><Run Text="  Бета-тестирование"/></TextBlock>
+                    <Border Background="#FFB547" Padding="5,0,5,1" Margin="8,0,0,0" VerticalAlignment="Center"><TextBlock Text="бета" FontSize="10" FontWeight="SemiBold" Foreground="#121419"/></Border>
+                  </StackPanel>
+                  <TextBlock Text="новые функции до релиза" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+                <CheckBox x:Name="BetaToggle" Grid.Column="1" Style="{StaticResource Toggle}" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+          </StackPanel>
+
+          <!-- 3: Инструменты -->
+          <StackPanel x:Name="SetPage3" Visibility="Collapsed">
+            <TextBlock Text="Инструменты" Style="{StaticResource PxText}" FontSize="22.22" Margin="0,0,0,4"/>
+            <TextBlock Text="обслуживание zapret и приложения" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,0,0,16"/>
+            <Button x:Name="ServiceBtn" Style="{StaticResource RowBtn}">
+              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="16" Width="30" VerticalAlignment="Center" Foreground="#3DDC97"/>
+                <StackPanel><TextBlock Text="Сервис и диагностика" FontSize="13"/><TextBlock Text="служба, статус и проверка zapret" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel></StackPanel>
+            </Button>
+            <Button x:Name="FolderBtn" Style="{StaticResource RowBtn}">
+              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" FontSize="16" Width="30" VerticalAlignment="Center" Foreground="#3DDC97"/>
+                <StackPanel><TextBlock Text="Открыть папку zapret" FontSize="13"/><TextBlock Text="списки, батники и логи" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel></StackPanel>
+            </Button>
+            <Button x:Name="MigrateBtn" Style="{StaticResource RowBtn}">
+              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8AB;" FontFamily="Segoe MDL2 Assets" FontSize="16" Width="30" VerticalAlignment="Center" Foreground="#3DDC97"/>
+                <StackPanel><TextBlock Text="Перенести настройки из старой версии" FontSize="13"/><TextBlock Text="если вышла новая версия zapret" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel></StackPanel>
+            </Button>
+            <Button x:Name="UninstBtn" Style="{StaticResource RowBtn}">
+              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="16" Width="30" VerticalAlignment="Center" Foreground="#E0566A"/>
+                <StackPanel><TextBlock Text="Удалить Zapret" FontSize="13"/><TextBlock Text="полностью или оставить zapret от Flowseal" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel></StackPanel>
+            </Button>
+            <Button x:Name="ZapretCheckBtn" Style="{StaticResource RowBtn}">
+              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="16" Width="30" VerticalAlignment="Center" Foreground="#3DDC97"/>
+                <StackPanel><TextBlock Text="Проверить обновления zapret" FontSize="13"/><TextBlock Text="новая версия zapret от Flowseal" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel></StackPanel>
+            </Button>
+            <Button x:Name="AppCheckBtn" Style="{StaticResource RowBtn}">
+              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="16" Width="30" VerticalAlignment="Center" Foreground="#3DDC97"/>
+                <StackPanel><TextBlock Text="Проверить обновления приложения" FontSize="13"/><TextBlock Text="скачать новую версию с GitHub" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel></StackPanel>
+            </Button>
+          </StackPanel>
+
+          <!-- 4: О программе -->
+          <StackPanel x:Name="SetPage4" Visibility="Collapsed">
+            <TextBlock Text="О программе" Style="{StaticResource PxText}" FontSize="22.22" Margin="0,0,0,16"/>
+            <Border Style="{StaticResource SetCard}" Margin="0,0,0,10">
+              <StackPanel>
+                <TextBlock Style="{StaticResource PxText}" FontSize="22.22">
+                  <Run Text="Zapret GUI "/><Run Text="by " Foreground="#8A90A0" FontWeight="Normal" FontSize="14"/><Run Text="COFFIOK" Foreground="#3DDC97" FontWeight="Bold" FontSize="14"/>
+                </TextBlock>
+                <TextBlock x:Name="InfoApp" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,4,0,12"/>
+                <TextBlock Text="Версия" Foreground="{StaticResource Muted}" FontSize="11"/>
+                <TextBlock x:Name="InfoVer" FontSize="12.5" Margin="0,2,0,10"/>
+                <TextBlock Text="Папка zapret" Foreground="{StaticResource Muted}" FontSize="11"/>
+                <TextBlock x:Name="InfoPath" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+              </StackPanel>
+            </Border>
+            <Button x:Name="FbBtn" Style="{StaticResource RowBtn}">
+              <StackPanel Orientation="Horizontal"><Path Data="{StaticResource PxChat}" Fill="#3DDC97" Width="30" Height="16" Stretch="None" VerticalAlignment="Center" HorizontalAlignment="Left" SnapsToDevicePixels="True"/>
+                <StackPanel><TextBlock Text="Чат с разработчиком" FontSize="13"/><TextBlock Text="ошибка, идея или вопрос — автор ответит здесь же" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel></StackPanel>
+            </Button>
+            <Button x:Name="RepoBtn" Style="{StaticResource RowBtn}">
+              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="16" Width="30" VerticalAlignment="Center" Foreground="#3DDC97"/>
+                <StackPanel><TextBlock Text="Страница на GitHub" FontSize="13"/><TextBlock Text="описание, релизы и обновления" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel></StackPanel>
+            </Button>
+            <TextBlock Text="zapret, tg-ws-proxy — Flowseal · bol-van · WinDivert — basil00" Foreground="#5A6070" FontSize="11" Margin="2,8,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Grid>
+  </Border>
+</Grid>
