@@ -491,7 +491,15 @@ namespace ZapretCS
                 var bd = new Border { Background = Theme.B("#3DDC97"), CornerRadius = new CornerRadius(0), Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(10, 0, 0, 0) };
                 var bt = Txt("★ лучшая", 11, "#0F1115"); bt.FontWeight = FontWeights.SemiBold; bd.Child = bt; nameSp.Children.Add(bd);
             }
-            g.Children.Add(nameSp);
+            if (!r.Failed && r.Ws != null)
+            {
+                // режим YouTube WS — второй строкой под названием, чтобы не обрезался
+                var col0 = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                nameSp.VerticalAlignment = VerticalAlignment.Top; col0.Children.Add(nameSp);
+                var wl = Txt("YouTube WS: " + r.Ws, 11, "#9AA3B5"); wl.Margin = new Thickness(rank > 0 ? 22 : 0, 2, 0, 0); col0.Children.Add(wl);
+                g.Children.Add(col0);
+            }
+            else g.Children.Add(nameSp);
             double ratio = r.Total > 0 ? (double)r.OK / r.Total : 0;
             string col = r.Failed ? "#FF5E62" : ratio >= 0.85 ? "#3DDC97" : ratio >= 0.5 ? "#FFB86B" : "#FF5E62";
             var track = new Border { Height = 6, CornerRadius = new CornerRadius(0), Background = Theme.B("#2A2E38"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) };
@@ -499,11 +507,6 @@ namespace ZapretCS
             track.Child = new Border { CornerRadius = new CornerRadius(0), Background = Theme.B(col), RenderTransformOrigin = new Point(0, 0.5), RenderTransform = sc };
             Grid.SetColumn(track, 1); g.Children.Add(track);
             Anim.D(sc, Anim.SX, ratio, 700, 0, begin: 150);
-            if (!r.Failed && r.Ws != null)
-            {
-                var wb = new Border { Background = Theme.B("#262A33"), Padding = new Thickness(7, 1, 7, 1), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-                wb.Child = Txt("YouTube WS: " + r.Ws, 10.5, "#9AA3B5"); nameSp.Children.Add(wb);
-            }
             var txt = Txt(r.Failed ? "не запустилась" : r.OK + "/" + r.Total + " · " + (int)(ratio * 100) + "%" + (r.PingTotal > 0 ? " · ping " + r.PingOK + "/" + r.PingTotal : "") + (r.Speed > 0 ? " · " + SpeedText(r.Speed) : ""), 12, col);
             txt.Width = 235; txt.TextAlignment = TextAlignment.Right;
             Grid.SetColumn(txt, 2); g.Children.Add(txt);
