@@ -276,6 +276,7 @@ namespace ZapretCS
             catch { return "Timeout"; }
         }
         const string VideoNodeUrl = "video-node";
+        static string testVideoNode;
         // адрес ближайшего видеосервера: redirector.googlevideo.com/report_mapping называет его (sn-xxxx)
         static string VideoNode(int timeout)
         {
@@ -283,9 +284,10 @@ namespace ZapretCS
             try
             {
                 string o, err;
-                if (RunCurl("-s -m " + (timeout + 2) + " --connect-timeout " + Math.Min(3, timeout) + " \"https://redirector.googlevideo.com/report_mapping?di=no\"", (timeout + 6) * 1000, out o, out err) == int.MinValue) return null;
+                int code = RunCurl("-sS -m " + (timeout + 2) + " --connect-timeout " + Math.Min(3, timeout) + " \"https://redirector.googlevideo.com/report_mapping?di=no\"", (timeout + 6) * 1000, out o, out err);
+                if (code == int.MinValue) return null;
                 string sn = VideoNodeName(o);
-                if (sn == null) Log.Write("video node: " + (o.Length > 120 ? o.Substring(0, 120) : o).Trim() + " " + err.Trim());
+                if (sn == null) Log.Write("video node: exit=" + code + " " + (o.Length > 120 ? o.Substring(0, 120) : o).Trim() + " " + err.Trim());
                 return sn == null ? null : "https://rr1---" + sn + ".googlevideo.com/generate_204";
             }
             catch (Exception ex) { Log.Err("video node", ex); return null; }
@@ -307,8 +309,9 @@ namespace ZapretCS
 
         static List<SiteResult> RunChecks(List<TestTarget> targets, int timeout)
         {
-            // видеосервер узнаём заново при каждой стратегии: без обхода его адрес часто не получить
-            string node = targets.Any(t => t.Url == VideoNodeUrl) ? VideoNode(timeout) : null;
+            // видеосервер узнаём один раз до теста, без обхода: с некоторыми стратегиями ответ redirector обрывается;
+            // если до теста не вышло — пробуем ещё раз уже со стратегией
+            string node = targets.Any(t => t.Url == VideoNodeUrl) ? (testVideoNode ?? VideoNode(timeout)) : null;
             // все проверки идут параллельно (до 32 одновременно)
             var res = targets.Select(t => new SiteResult { Name = t.Name, Group = t.Group, Tokens = new string[3], IsUrl = t.Url != null }).ToList();
             var jobs = new List<Action>();
@@ -334,6 +337,8 @@ namespace ZapretCS
         {
             ThreadPool.SetMinThreads(40, 40);
             bool first = true;
+            testVideoNode = null;
+            if (targets.Any(t => t.Url == VideoNodeUrl)) { KillWinws(); testVideoNode = VideoNode(timeout); }
             try
             {
                 foreach (var s in strategies)
