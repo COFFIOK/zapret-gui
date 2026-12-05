@@ -118,6 +118,7 @@ namespace ZapretCS
             Step("telegram", WireTelegram);
             Step("settings", WireSettings);
             Step("test", WireTest);
+            Step("mines", WireMines);
             Step("fallback", WireFallback);
             Step("migrate", WireMigrate);
             Step("updates", WireUpdates);

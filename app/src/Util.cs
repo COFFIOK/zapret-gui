@@ -72,6 +72,10 @@ namespace ZapretCS
             if (v is bool) return (bool)v;
             bool b; return bool.TryParse(Convert.ToString(v), out b) && b;
         }
+        public int Int(string key, int def = 0)
+        {
+            int n; return int.TryParse(Str(key, ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out n) ? n : def;
+        }
         public void Set(string key, object value) { d[key] = value; }
         public object Raw(string key) { object v; return d.TryGetValue(key, out v) ? v : null; }
 

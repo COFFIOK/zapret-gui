@@ -10,6 +10,7 @@
 //   GET  /chat/threads.json, /chat/thread.json?id=                    ->  для автора: список чатов / переписка
 //   POST /chat/reply, /chat/set, /chat/ban                            ->  ответить / закрыть, удалить чат / заблокировать
 //   POST /chat/img?id=, GET /chat/img/КЛЮЧ?id=                        ->  картинки в чате (хранятся 120 дней в KV)
+//   POST /mines/score, GET /mines/top?level=                          ->  сапёр в тесте стратегий: таблица лидеров
 //   GET  /stats.json                                                  ->  то же в JSON (для приложения Zapret Stats)
 //   Все запросы автора (кроме формы /stats) — с заголовком X-Zapret-Key: СЕКРЕТ
 // IP-адреса нигде не сохраняются.
@@ -234,6 +235,45 @@ async function chatSend(req, env) {
         status = 'open', dev_unread = dev_unread + 1, last_text = ?10, last_dev = 0`)
     .bind(id, at, nick, s(d.v, 16), s(d.z, 16), s(d.os, 20), s(d.lang, 4), s(d.strat, 40), b(d.on), preview).run();
   return json({ ok: true, n: r?.n ?? 0, at });
+}
+
+// ===================== сапёр в тесте стратегий: таблица лидеров (D1) =====================
+// POST /mines/score {id, nick, level, ms}  -> {ok, rank, best}   лучшее время одной установки на уровень
+// GET  /mines/top?level=easy|mid|hard     -> {top:[{nick, ms}], total}
+const MINES = { easy: 2000, mid: 8000, hard: 20000 };   // быстрее этого честно не пройти
+let minesReady = false;
+async function minesSchema(db) {
+  if (minesReady) return;
+  await db.prepare(`CREATE TABLE IF NOT EXISTS mines (id TEXT, lvl TEXT, nick TEXT, ms INT, at TEXT, PRIMARY KEY (id, lvl))`).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS mines_top ON mines (lvl, ms)`).run();
+  minesReady = true;
+}
+async function minesScore(req, env) {
+  if (!env.STATS) return json({ error: 'unavailable' }, 503);
+  if (await tooMany(req, 'ms', 12)) return json({ error: 'slow down' }, 429);
+  const d = await readBody(req);
+  if (!d) return json({ error: 'bad json' }, 400);
+  const id = s(d.id, 32), nick = cleanNick(d.nick), lvl = s(d.level, 8), ms = Number.isFinite(d.ms) ? Math.floor(d.ms) : 0;
+  if (!TID.test(id) || !(lvl in MINES)) return json({ error: 'bad' }, 400);
+  if (nick.length < 2) return json({ error: 'nick' }, 400);
+  if (ms < MINES[lvl] || ms > 3600000) return json({ error: 'bad time' }, 400);
+  const db = env.STATS; await minesSchema(db);
+  await db.prepare(`INSERT INTO mines (id, lvl, nick, ms, at) VALUES (?1, ?2, ?3, ?4, ?5)
+      ON CONFLICT(id, lvl) DO UPDATE SET nick = ?3, ms = MIN(ms, ?4), at = CASE WHEN ?4 < ms THEN ?5 ELSE at END`)
+    .bind(id, lvl, nick, ms, new Date().toISOString()).run();
+  const me = await db.prepare(`SELECT ms FROM mines WHERE id = ? AND lvl = ?`).bind(id, lvl).first();
+  const r = await db.prepare(`SELECT COUNT(*) n FROM mines WHERE lvl = ? AND ms < ?`).bind(lvl, me.ms).first();
+  return json({ ok: true, best: me.ms, rank: (r?.n ?? 0) + 1 });
+}
+async function minesTop(req, env, url) {
+  if (!env.STATS) return json({ top: [], total: 0 });
+  if (await tooMany(req, 'mt', 40)) return json({ error: 'slow down' }, 429);
+  const lvl = url.searchParams.get('level') || 'easy';
+  if (!(lvl in MINES)) return json({ error: 'bad' }, 400);
+  const db = env.STATS; await minesSchema(db);
+  const top = (await db.prepare(`SELECT nick, ms FROM mines WHERE lvl = ? ORDER BY ms, at LIMIT 20`).bind(lvl).all()).results;
+  const t = await db.prepare(`SELECT COUNT(*) n FROM mines WHERE lvl = ?`).bind(lvl).first();
+  return json({ top, total: t?.n ?? 0 });
 }
 
 // пользователь забирает переписку (seen: true — открыл чат, ответы прочитаны)
@@ -475,6 +515,8 @@ export default {
       try { k = String((await req.formData()).get('k') || ''); } catch { }
       return same(k, env.STATS_KEY) ? statsPage(env) : loginPage(true);
     }
+    if (req.method === 'POST' && url.pathname === '/mines/score') return minesScore(req, env);
+    if (req.method === 'GET' && url.pathname === '/mines/top') return minesTop(req, env, url);
     if (req.method === 'POST' && url.pathname === '/chat/send') return chatSend(req, env);
     if (req.method === 'POST' && url.pathname === '/chat/get') return chatGet(req, env);
     const authed = () => isAuthor(req, env);
