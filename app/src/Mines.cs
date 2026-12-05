@@ -248,6 +248,7 @@ namespace ZapretCS
         void MinesLose()
         {
             mBusy = true;
+            MinesSound.Bomb();   // писк, пока мина мигает, и взрыв, когда окно разлетается
             S.Set("minesStreak", 0); int losses = S.Int("minesLosses", 0) + 1; S.Set("minesLosses", losses); S.Save();
             if (losses >= 50 && MinesAward("boom50")) SendMinesBadges();
             var boom = Tb("MinesBoom");
@@ -259,7 +260,6 @@ namespace ZapretCS
             var blink = new SolidColorBrush(Color.FromRgb(0xFF, 0x5E, 0x62));
             hit.Background = blink;
             blink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromRgb(0x5A, 0x10, 0x14), TimeSpan.FromMilliseconds(110)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3) });
-            After(720, () => Safe(() => { MinesSound.Boom(); }));
             After(720, () => Safe(() => Shatter(hit, () =>
             {
                 mBusy = false;
