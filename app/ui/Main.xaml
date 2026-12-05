@@ -906,6 +906,19 @@
                             <ComboBoxItem Tag="udp">Только UDP</ComboBoxItem>
                           </ComboBox>
                         </Grid>
+                        <Grid x:Name="YtWsRow" Margin="0,0,0,12">
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="YouTube WS" FontSize="13"/>
+                            <TextBlock Text="ускоряет видео YouTube" Foreground="{StaticResource Muted}" FontSize="11"/>
+                          </StackPanel>
+                          <ComboBox x:Name="YtWsBox" Grid.Column="1">
+                            <ComboBoxItem Tag="disabled">Выключен</ComboBoxItem>
+                            <ComboBoxItem Tag="ws-disorder">ws-disorder</ComboBoxItem>
+                            <ComboBoxItem Tag="ws-disorder2">ws-disorder2</ComboBoxItem>
+                            <ComboBoxItem Tag="ws-fake">ws-fake</ComboBoxItem>
+                          </ComboBox>
+                        </Grid>
                         <Grid Margin="0,0,0,12">
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center">

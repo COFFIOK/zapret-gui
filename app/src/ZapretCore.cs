@@ -80,6 +80,9 @@ namespace ZapretCS
             catch (Exception logEx) { Log.Err("zapret version", logEx); }
         }
 
+        // стратегии, которые делал сам Zapret (починка «… FIX», своя «Z») — убраны, остаются только от Flowseal
+        static bool Own(string n) { return Regex.IsMatch(n, @"^general \((Z\d*|.* FIX\d*)\)\.bat$", RegexOptions.IgnoreCase); }
+
         // ---- стратегии: все .bat, кроме service*, в «человеческом» порядке ----
         public static List<string> Strategies()
         {
@@ -90,6 +93,7 @@ namespace ZapretCS
                 {
                     var n = Path.GetFileName(f);
                     if (n.StartsWith("service", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (Own(n)) { try { File.Delete(f); } catch (Exception logEx) { Log.Err("own strategy", logEx); } continue; }
                     r.Add(n);
                 }
             }
@@ -142,18 +146,23 @@ namespace ZapretCS
         }
 
         // режим «YouTube WS» из zapret 2.x (utils\youtube_ws.enabled, по умолчанию ws-disorder) — как в service.bat
-        static void YoutubeWs(out string options, out string profile)
+        public static bool IsV2 { get { return !string.IsNullOrEmpty(Root) && File.Exists(Path.Combine(Root, "bin\\winws2.exe")); } }
+        public static string YoutubeWsMode()
         {
-            options = ""; profile = "";
             string mode = null;
             try
             {
                 string f = Path.Combine(Utils, "youtube_ws.enabled");
-                if (File.Exists(f))
-                    foreach (var l in File.ReadAllLines(f)) { var m = Regex.Match(l.Trim(), @"^mode=([a-z][a-z0-9-]*)$", RegexOptions.IgnoreCase); if (m.Success) mode = m.Groups[1].Value.ToLowerInvariant(); }
-                else mode = "ws-disorder";
+                if (!File.Exists(f)) return "ws-disorder";
+                foreach (var l in File.ReadAllLines(f)) { var m = Regex.Match(l.Trim(), @"^mode=([a-z][a-z0-9-]*)$", RegexOptions.IgnoreCase); if (m.Success) mode = m.Groups[1].Value.ToLowerInvariant(); }
             }
-            catch { mode = "ws-disorder"; }
+            catch { return "ws-disorder"; }
+            return mode ?? "disabled";
+        }
+        static void YoutubeWs(out string options, out string profile)
+        {
+            options = ""; profile = "";
+            string mode = YoutubeWsMode();
             string actions, extra = null;
             if (mode == "ws-fake") { actions = "--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero"; extra = "--blob=gz:0x00000000"; }
             else if (mode == "ws-disorder") actions = "--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero";
