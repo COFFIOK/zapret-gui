@@ -487,6 +487,7 @@ namespace ZapretCS
             if (prev != mode)
             {
                 visAt = DateTime.UtcNow.Ticks; Mon.Wake();
+                if (mode == "on" || mode == "off") WarpSync(false);
                 UpdateTrayIcon();
                 if (trayMenu != null && trayMenu.IsOpen) UpdateTrayMenu(false);
             }

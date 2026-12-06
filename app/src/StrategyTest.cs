@@ -65,6 +65,8 @@ namespace ZapretCS
             // и его часто режут, даже когда сайт и redirector.googlevideo.com открываются
             int yt = list.FindLastIndex(t => t.Group == "YouTube");
             if (yt >= 0) list.Insert(yt + 1, new TestTarget { Name = "YouTubeVideoServer", Url = VideoNodeUrl, Group = "YouTube" });
+            // WARP: подключится ли он с этой стратегией (только если WARP включён в настройках)
+            if (S.Bool("warp") && Warp.Installed) list.Add(new TestTarget { Name = "Cloudflare", Url = WarpUrl, Group = "WARP" });
             return list;
         }
         static string ShortName(string n) { var m = Regex.Match(n, @"^general\s*\((.+)\)$"); return m.Success ? m.Groups[1].Value : n; }
@@ -278,7 +280,7 @@ namespace ZapretCS
             try { using (var pg = new Ping()) { var r = pg.Send(host, 1000); return r.Status == IPStatus.Success ? r.RoundtripTime + " ms" : "Timeout"; } }
             catch { return "Timeout"; }
         }
-        const string VideoNodeUrl = "video-node";
+        const string VideoNodeUrl = "video-node", WarpUrl = "warp";
         static string testVideoNode, VideoNodeFile;
         // адрес ближайшего видеосервера: redirector.googlevideo.com/report_mapping называет его (sn-xxxx)
         static string VideoNode(int timeout)
@@ -352,6 +354,7 @@ namespace ZapretCS
                     r.Diag = "не удалось узнать видеосервер: redirector.googlevideo.com не ответил";
                     continue;
                 }
+                if (t.Url == WarpUrl) continue;   // WARP проверяется отдельно, после сайтов
                 string url = t.Url == VideoNodeUrl ? node : t.Url;
                 if (url != null) for (int k = 0; k < 3; k++) { int kk = k; jobs.Add(() => { var c = Curl(url, kk, timeout); r.Tokens[kk] = c[0]; if (c[1].Length > 0) lock (r) r.Diag += (r.Diag.Length > 0 ? " | " : "") + c[1]; }); }
                 if (t.Ping != null) jobs.Add(() => r.Ping = PingHost(t.Ping));
@@ -365,6 +368,8 @@ namespace ZapretCS
             ThreadPool.SetMinThreads(40, 40);
             bool first = true;
             testVideoNode = null;
+            // через включённый WARP проверки шли бы мимо провайдера — отключаем его на время теста
+            if (Warp.Installed) { try { if (Warp.Status() != "Disconnected") Warp.Disconnect(); } catch (Exception ex) { Log.Write("warp test: " + ex.Message); } }
             if (targets.Any(t => t.Url == VideoNodeUrl))
             {
                 // после остановки winws сеть приходит в себя не сразу
@@ -412,6 +417,21 @@ namespace ZapretCS
                     {
                         sync.Phase = "speed";
                         speed = MeasureSpeed();
+                        if (sync.Cancel) break;
+                    }
+                    // WARP: подключается ли он, пока работает эта стратегия
+                    var wr = res.FirstOrDefault(r => r.Name == "Cloudflare" && r.Group == "WARP");
+                    if (wr != null && !sync.Cancel)
+                    {
+                        sync.Phase = "warp";
+                        bool wc = false; string wst = null;
+                        try { Warp.Connect(); wc = Warp.WaitConnected(15000, () => sync.Cancel || abortChecks); if (!wc) wst = Warp.Status(); }
+                        catch (Exception ex) { wst = ex.Message; }
+                        try { Warp.Disconnect(); } catch (Exception ex) { Log.Write("warp test off: " + ex.Message); }
+                        wr.Tokens = new[] { "WARP:" + (wc ? "OK" : "ERR") };
+                        if (!wc) wr.Diag = "WARP не подключился" + (wst != null ? " (" + wst + ")" : "");
+                        total++; if (wc) ok++;
+                        Thread.Sleep(500);
                         if (sync.Cancel) break;
                     }
                     // подбор режима YouTube WS: перезапускаем стратегию с каждым режимом и проверяем только видеосервер
@@ -467,7 +487,7 @@ namespace ZapretCS
                 double per = (DateTime.Now - testBegan).TotalSeconds / done; int left = (int)(per * (testTotal - done));
                 eta = left >= 60 ? " · осталось ~" + Math.Round(left / 60.0) + " мин" : " · осталось ~" + left + " с";
             }
-            string phase = sync.Phase == "test" ? "проверяю сайты" : sync.Phase == "retry" ? "перепроверяю" : sync.Phase == "speed" ? "замеряю скорость" : sync.Phase == "ws" ? "подбираю YouTube WS" : "запускаю";
+            string phase = sync.Phase == "test" ? "проверяю сайты" : sync.Phase == "retry" ? "перепроверяю" : sync.Phase == "speed" ? "замеряю скорость" : sync.Phase == "ws" ? "подбираю YouTube WS" : sync.Phase == "warp" ? "подключаю WARP" : "запускаю";
             Tb("TestStatus").Text = Translate.T("Стратегия " + Math.Min(done + 1, testTotal) + " из " + testTotal + " · " + sync.Current + " · " + phase + eta);
             lock (sync.Results)
                 while (testShown < sync.Results.Count) { E<Panel>("TestResults").Children.Insert(0, ResultRow(sync.Results[testShown], false, 0)); testShown++; }

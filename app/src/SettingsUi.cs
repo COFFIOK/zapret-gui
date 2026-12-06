@@ -107,6 +107,7 @@ namespace ZapretCS
                     Toast("Режим экономии выключен");
                 }
             });
+            WireWarp();
             E<CheckBox>("WinToggle").Click += (s, e) => Safe(() => { S.Set("showWindow", E<CheckBox>("WinToggle").IsChecked == true); S.Save(); MarkChanged(); });
             E<CheckBox>("AutoRunToggle").Click += (s, e) => Safe(() =>
             {
@@ -174,6 +175,7 @@ namespace ZapretCS
         void OpenSettings()
         {
             FillFallbackBoxes();
+            RefreshWarpStatus();
             OverlayOpened("Settings");
             El("SettingsOverlay").Visibility = Visibility.Visible;
             Anim.D(A("Dim"), Anim.OP, 1, 260, 0);

@@ -88,6 +88,18 @@
                 </Grid>
               </StackPanel>
             </Border>
+            <!-- Cloudflare WARP: подключается вместе с обходом -->
+            <Border Style="{StaticResource SetCard}" Margin="0,12,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                  <TextBlock FontSize="13"><Run Text="&#xE753;" FontFamily="Segoe MDL2 Assets" Foreground="#F6821F"/><Run Text="  Cloudflare WARP"/></TextBlock>
+                  <TextBlock Text="подключение через Cloudflare вместе с обходом" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                  <TextBlock x:Name="WarpStatus" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,4,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+                <CheckBox x:Name="WarpToggle" Grid.Column="1" Style="{StaticResource Toggle}" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
             <!-- запасные стратегии: включаются сами, если основная перестала работать -->
             <Border Style="{StaticResource SetCard}" Margin="0,12,0,0">
               <StackPanel>
