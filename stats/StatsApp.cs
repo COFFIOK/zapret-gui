@@ -552,6 +552,20 @@ namespace ZapretStats
             var daily = J.Rows(d, "daily");
             long tot = J.N(J.Get(d, "tot"));
 
+            // пользователи по обновлениям: каждая установка после обновления отмечается один раз (анонимно)
+            var ups = J.Get(d, "ups") as Dictionary<string, object>;
+            if (ups != null)
+            {
+                string latest = Convert.ToString(J.Get(ups, "latest"));
+                content.Children.Add(H("Пользователи · по обновлениям"));
+                var uc = new UniformGrid { Columns = 3 };
+                uc.Children.Add(StatCard(latest.Length > 0 ? "на v" + latest : "на последней версии", J.N(J.Get(ups, "onLatest")), null));
+                uc.Children.Add(StatCard("обновились за 7 дней", J.N(J.Get(ups, "d7")), null));
+                uc.Children.Add(StatCard("за 30 дней", J.N(J.Get(ups, "d30")), null));
+                content.Children.Add(uc);
+                content.Children.Add(Box("Сколько обновились до версии", Bars(J.Rows(ups, "vers"))));
+            }
+
             content.Children.Add(H("Прислали данные"));
             var cards = new UniformGrid { Columns = 4 };
             cards.Children.Add(StatCard("всего", tot, null));

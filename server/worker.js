@@ -82,6 +82,8 @@ async function schema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS installs (id TEXT PRIMARY KEY, first TEXT, last TEXT, v TEXT, z TEXT, os TEXT, lang TEXT, theme TEXT,
       eco INT, strat TEXT, tg INT, autoupd INT, game TEXT, sites INT, groups INT, home INT, pings INT DEFAULT 0)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS days (day TEXT, id TEXT, v TEXT, PRIMARY KEY (day, id))`),
+    // счётчик пользователей по обновлениям: каждая установка присылает одну анонимную отметку на версию (без номера установки)
+    db.prepare(`CREATE TABLE IF NOT EXISTS ups (v TEXT, day TEXT, n INT DEFAULT 0, PRIMARY KEY (v, day))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS events (day TEXT, name TEXT, detail TEXT, n INT DEFAULT 0, PRIMARY KEY (day, name, detail))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS errors (hash TEXT PRIMARY KEY, first TEXT, last TEXT, v TEXT, w TEXT, m TEXT, s TEXT, n INT DEFAULT 0)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS err_users (hash TEXT, id TEXT, PRIMARY KEY (hash, id))`),
@@ -110,6 +112,13 @@ async function telemetry(req, env, path) {
   if (text.length > 8192) return json({ error: 'too big' }, 413);
   let d; try { d = JSON.parse(text); } catch { return json({ error: 'bad json' }, 400); }
   const id = s(d.id, 32), v = s(d.v, 16);
+  // отметка «обновился до версии v»: анонимно, без номера установки
+  if (path === '/t/up') {
+    if (!/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v)) return json({ error: 'bad version' }, 400);
+    const db = env.STATS; await schema(db);
+    await db.prepare(`INSERT INTO ups (v, day, n) VALUES (?, ?, 1) ON CONFLICT(v, day) DO UPDATE SET n = n + 1`).bind(v, today()).run();
+    return json({ ok: true });
+  }
   if (!TID.test(id)) return json({ error: 'bad id' }, 400);
   const db = env.STATS, day = today();
   await schema(db);
@@ -453,9 +462,16 @@ async function statsData(env) {
     q(`SELECT CASE home WHEN 1 THEN 'установлен (C:\\Zapret)' ELSE 'своя папка zapret' END k, COUNT(*) n FROM installs GROUP BY home ORDER BY n DESC`),
     one(`SELECT ROUND(AVG(sites), 1) avg, MAX(sites) mx, SUM(CASE WHEN sites > 0 THEN 1 ELSE 0 END) withs FROM installs`),
   ]);
+  // пользователи по обновлениям
+  const semver = x => x.split('.').map(Number).reduce((a, n) => a * 1000 + n, 0);
+  const upVers = (await q(`SELECT v k, SUM(n) n FROM ups GROUP BY v`)).sort((a, b2) => semver(b2.k) - semver(a.k));
+  const upDaily = await q(`SELECT day k, SUM(n) n FROM ups WHERE day >= ? GROUP BY day ORDER BY day`, d30);
+  const up7 = (await one(`SELECT COALESCE(SUM(n), 0) n FROM ups WHERE day >= ?`, d7))?.n ?? 0;
+  const up30 = (await one(`SELECT COALESCE(SUM(n), 0) n FROM ups WHERE day >= ?`, d30))?.n ?? 0;
+  const ups = { latest: upVers[0]?.k ?? '', onLatest: upVers[0]?.n ?? 0, d7: up7, d30: up30, vers: upVers.slice(0, 10), daily: upDaily };
   const osAgg = {}; for (const r of osr) { const k = winName(r.k); osAgg[k] = (osAgg[k] || 0) + r.n; }
   const osRows = Object.entries(osAgg).map(([k, n]) => ({ k, n })).sort((a, b2) => b2.n - a.n);
-  return { at: new Date().toISOString(), tot: tot?.n ?? 0, new1: new1?.n ?? 0, new7: new7?.n ?? 0, new30: new30?.n ?? 0,
+  return { at: new Date().toISOString(), ups, tot: tot?.n ?? 0, new1: new1?.n ?? 0, new7: new7?.n ?? 0, new30: new30?.n ?? 0,
     daily, vers, zv, os: osRows, langs, themes, strat, tg: tgr, eco: ecor, autoupd: autor, game: gamer, home: homer,
     sites: { avg: sites?.avg ?? 0, max: sites?.mx ?? 0, withSites: sites?.withs ?? 0 },
     chatUnread: (await db.prepare(`SELECT COALESCE(SUM(dev_unread), 0) n FROM chat_threads`).first())?.n ?? 0 };
@@ -502,6 +518,8 @@ td.n{text-align:right;font-family:ui-monospace,Consolas,monospace}td.p{color:var
 .dau div{flex:1;background:var(--a);min-height:2px;position:relative}.dau div:hover::after{content:attr(title);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#000;padding:2px 6px;white-space:nowrap;font-size:12px}
 </style></head><body><div class="w">
 <h1>ZAPRET GUI · СТАТИСТИКА</h1><div class="muted">обновлено ${esc(new Date().toISOString().replace('T', ' ').slice(0, 16))} UTC · каждая установка присылает данные один раз, если человек согласился</div>
+<h2>Пользователи · по обновлениям</h2><div class="cards">${card('на v' + esc(d.ups.latest || '—'), d.ups.onLatest)}${card('обновились за 7 дней', d.ups.d7)}${card('за 30 дней', d.ups.d30)}</div>
+${box('Сколько обновились до версии', bars(d.ups.vers))}
 <h2>Прислали данные</h2><div class="cards">${card('всего', d.tot)}${card('сегодня', d.new1)}${card('за 7 дней', d.new7)}${card('за 30 дней', d.new30)}</div>
 <h2>По дням (30 дней)</h2><div class="dau">${d.daily.map(r => `<div style="height:${Math.max(2, Math.round(r.n / dMax * 100))}%" title="${esc(r.k)}: ${r.n}"></div>`).join('') || '<span class="muted">пока нет данных</span>'}</div>
 <h2>Версии и система</h2><div class="grid">
