@@ -68,17 +68,19 @@ namespace ZapretCS
         {
             int sz = WF.SystemInformation.SmallIconSize.Width;
             var frames = icoDec.Frames.OrderBy(f => f.PixelWidth).ToList();
-            BitmapFrame fr = frames.FirstOrDefault(f => f.PixelWidth >= sz * 2) ?? frames.Last();
+            // пиксельный значок: берём кадр нужного размера (или кратный) и масштабируем без сглаживания
+            BitmapFrame fr = frames.FirstOrDefault(f => f.PixelWidth == sz) ?? frames.FirstOrDefault(f => f.PixelWidth % sz == 0) ?? frames.FirstOrDefault(f => f.PixelWidth >= sz) ?? frames.Last();
             var dv = new DrawingVisual();
-            RenderOptions.SetBitmapScalingMode(dv, BitmapScalingMode.HighQuality);
+            RenderOptions.SetBitmapScalingMode(dv, BitmapScalingMode.NearestNeighbor);
             using (var dc = dv.RenderOpen())
             {
                 dc.DrawImage(fr, new Rect(0, 0, sz, sz));
                 if (on)
                 {
-                    double d = Math.Round(sz * 0.46), r = d / 2; var c = new Point(sz - r, sz - r);
-                    dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(15, 17, 21)), null, c, r, r);
-                    dc.DrawEllipse(new SolidColorBrush(Theme.C("#3DDC97")), null, c, r - 1.6, r - 1.6);
+                    // квадратная пиксельная точка «работает» в правом нижнем углу
+                    double d = Math.Round(sz * 0.44), b = Math.Max(1, Math.Round(sz / 16.0));
+                    dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(15, 17, 21)), null, new Rect(sz - d, sz - d, d, d));
+                    dc.DrawRectangle(new SolidColorBrush(Theme.C("#3DDC97")), null, new Rect(sz - d + b, sz - d + b, d - 2 * b, d - 2 * b));
                 }
             }
             var rtb = new RenderTargetBitmap(sz, sz, 96, 96, PixelFormats.Pbgra32);

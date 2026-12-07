@@ -65,6 +65,8 @@ namespace ZapretCS
             // и его часто режут, даже когда сайт и redirector.googlevideo.com открываются
             int yt = list.FindLastIndex(t => t.Group == "YouTube");
             if (yt >= 0) list.Insert(yt + 1, new TestTarget { Name = "YouTubeVideoServer", Url = VideoNodeUrl, Group = "YouTube" });
+            // WARP: подключится ли он с этой стратегией (только если WARP включён в настройках)
+            if (S.Bool("warp") && Warp.Installed) list.Add(new TestTarget { Name = "Cloudflare", Url = WarpUrl, Group = "WARP" });
             return list;
         }
         static string ShortName(string n) { var m = Regex.Match(n, @"^general\s*\((.+)\)$"); return m.Success ? m.Groups[1].Value : n; }
@@ -278,7 +280,7 @@ namespace ZapretCS
             try { using (var pg = new Ping()) { var r = pg.Send(host, 1000); return r.Status == IPStatus.Success ? r.RoundtripTime + " ms" : "Timeout"; } }
             catch { return "Timeout"; }
         }
-        const string VideoNodeUrl = "video-node";
+        const string VideoNodeUrl = "video-node", WarpUrl = "warp";
         static string testVideoNode, VideoNodeFile;
         // адрес ближайшего видеосервера: redirector.googlevideo.com/report_mapping называет его (sn-xxxx)
         static string VideoNode(int timeout)
@@ -352,6 +354,7 @@ namespace ZapretCS
                     r.Diag = "не удалось узнать видеосервер: redirector.googlevideo.com не ответил";
                     continue;
                 }
+                if (t.Url == WarpUrl) continue;   // WARP проверяется отдельно, после сайтов
                 string url = t.Url == VideoNodeUrl ? node : t.Url;
                 if (url != null) for (int k = 0; k < 3; k++) { int kk = k; jobs.Add(() => { var c = Curl(url, kk, timeout); r.Tokens[kk] = c[0]; if (c[1].Length > 0) lock (r) r.Diag += (r.Diag.Length > 0 ? " | " : "") + c[1]; }); }
                 if (t.Ping != null) jobs.Add(() => r.Ping = PingHost(t.Ping));
@@ -365,6 +368,8 @@ namespace ZapretCS
             ThreadPool.SetMinThreads(40, 40);
             bool first = true;
             testVideoNode = null;
+            // через включённый WARP проверки шли бы мимо провайдера — отключаем его на время теста
+            if (Warp.Installed) { try { Warp.TurnOff(); } catch (Exception ex) { Log.Write("warp test: " + ex.Message); } }
             if (targets.Any(t => t.Url == VideoNodeUrl))
             {
                 // после остановки winws сеть приходит в себя не сразу
@@ -412,6 +417,21 @@ namespace ZapretCS
                     {
                         sync.Phase = "speed";
                         speed = MeasureSpeed();
+                        if (sync.Cancel) break;
+                    }
+                    // WARP: подключается ли он, пока работает эта стратегия
+                    var wr = res.FirstOrDefault(r => r.Name == "Cloudflare" && r.Group == "WARP");
+                    if (wr != null && !sync.Cancel)
+                    {
+                        sync.Phase = "warp";
+                        bool wc = false; string wst = null;
+                        try { wc = Warp.TurnOn(() => sync.Cancel || abortChecks); if (!wc) wst = Warp.Status(); }
+                        catch (Exception ex) { wst = ex.Message; }
+                        try { Warp.TurnOff(); } catch (Exception ex) { Log.Write("warp test off: " + ex.Message); }
+                        wr.Tokens = new[] { "WARP:" + (wc ? "OK" : "ERR") };
+                        if (!wc) wr.Diag = "WARP не подключился" + (wst != null ? " (" + wst + ")" : "");
+                        total++; if (wc) ok++;
+                        Thread.Sleep(500);
                         if (sync.Cancel) break;
                     }
                     // подбор режима YouTube WS: перезапускаем стратегию с каждым режимом и проверяем только видеосервер
@@ -467,7 +487,7 @@ namespace ZapretCS
                 double per = (DateTime.Now - testBegan).TotalSeconds / done; int left = (int)(per * (testTotal - done));
                 eta = left >= 60 ? " · осталось ~" + Math.Round(left / 60.0) + " мин" : " · осталось ~" + left + " с";
             }
-            string phase = sync.Phase == "test" ? "проверяю сайты" : sync.Phase == "retry" ? "перепроверяю" : sync.Phase == "speed" ? "замеряю скорость" : sync.Phase == "ws" ? "подбираю YouTube WS" : "запускаю";
+            string phase = sync.Phase == "test" ? "проверяю сайты" : sync.Phase == "retry" ? "перепроверяю" : sync.Phase == "speed" ? "замеряю скорость" : sync.Phase == "ws" ? "подбираю YouTube WS" : sync.Phase == "warp" ? "подключаю WARP" : "запускаю";
             Tb("TestStatus").Text = Translate.T("Стратегия " + Math.Min(done + 1, testTotal) + " из " + testTotal + " · " + sync.Current + " · " + phase + eta);
             lock (sync.Results)
                 while (testShown < sync.Results.Count) { E<Panel>("TestResults").Children.Insert(0, ResultRow(sync.Results[testShown], false, 0)); testShown++; }
@@ -491,12 +511,22 @@ namespace ZapretCS
                 var bd = new Border { Background = Theme.B("#3DDC97"), CornerRadius = new CornerRadius(0), Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(10, 0, 0, 0) };
                 var bt = Txt("★ лучшая", 11, "#0F1115"); bt.FontWeight = FontWeights.SemiBold; bd.Child = bt; nameSp.Children.Add(bd);
             }
-            if (!r.Failed && r.Ws != null)
+            // вторая строка под названием: режим YouTube WS и подключился ли WARP
+            var warpRes = r.Failed || r.Details == null ? null : r.Details.FirstOrDefault(d => d.Group == "WARP" && d.Tokens.Length > 0);
+            if (!r.Failed && (r.Ws != null || warpRes != null))
             {
-                // режим YouTube WS — второй строкой под названием, чтобы не обрезался
                 var col0 = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 nameSp.VerticalAlignment = VerticalAlignment.Top; col0.Children.Add(nameSp);
-                var wl = Txt("YouTube WS: " + r.Ws, 11, "#9AA3B5"); wl.Margin = new Thickness(rank > 0 ? 22 : 0, 2, 0, 0); col0.Children.Add(wl);
+                var wl = Txt("", 11, "#9AA3B5"); wl.Margin = new Thickness(rank > 0 ? 22 : 0, 2, 0, 0);
+                if (r.Ws != null) wl.Inlines.Add(new System.Windows.Documents.Run("YouTube WS: " + r.Ws));
+                if (warpRes != null)
+                {
+                    bool wok = warpRes.Tokens.All(t => t.EndsWith(":OK"));
+                    if (r.Ws != null) wl.Inlines.Add(new System.Windows.Documents.Run("  ·  "));
+                    wl.Inlines.Add(new System.Windows.Documents.Run("WARP " + (wok ? "✓" : "✕")) { Foreground = Theme.B(wok ? "#3DDC97" : "#FF8C99") });
+                    if (!wok && warpRes.Diag.Length > 0) wl.ToolTip = warpRes.Diag;
+                }
+                col0.Children.Add(wl);
                 g.Children.Add(col0);
             }
             else g.Children.Add(nameSp);

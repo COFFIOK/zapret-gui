@@ -15,8 +15,30 @@ namespace ZapretCS
 {
     partial class MainUi
     {
+        // счётчик пользователей: после установки или обновления — одна анонимная отметка «работает версия X»
+        // (только номер версии; ни номера установки, ни других данных). Тестовые сборки из ZapretDev не считаются
+        void CountVersion()
+        {
+            string v = AppVersion;
+            if (S.Str("countedVer", "") == v) return;
+            string exe = System.Reflection.Assembly.GetExecutingAssembly().Location ?? "";
+            if (exe.IndexOf("\\ZapretDev\\", StringComparison.OrdinalIgnoreCase) >= 0) return;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    int st;
+                    Net.ServerSend("POST", "/t/up", "{\"v\":\"" + v + "\"}", 15000, out st);
+                    if (st == 200) Win.Dispatcher.BeginInvoke(new Action(() => { S.Set("countedVer", v); S.Save(); }));
+                    else Log.Write("count version: HTTP " + st);
+                }
+                catch (Exception ex) { Log.Write("count version: " + ex.Message); }
+            });
+        }
+
         void StartTelemetry()
         {
+            CountVersion();
             Btn("CsYes").Click += (s, e) => Safe(() => { S.Set("statsConsent", "yes"); S.Save(); CloseOverlay("Cs"); SendStatsOnce(true); });
             Btn("CsNo").Click += (s, e) => Safe(() => { S.Set("statsConsent", "no"); S.Save(); CloseOverlay("Cs"); });
             string c = S.Str("statsConsent", "");

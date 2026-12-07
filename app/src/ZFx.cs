@@ -426,6 +426,65 @@ namespace ZapretCS
             FxDone(850);
         }
 
+        // ---- 17. подпись автора: печатается COFFIOK, по нему пробегает блик, буквы рассыпаются и собираются в Z ----
+        static readonly string[][] CoffGlyphs =
+        {
+            new[] { "###", "#..", "#..", "#..", "###" },   // C
+            new[] { "###", "#.#", "#.#", "#.#", "###" },   // O
+            new[] { "###", "#..", "##.", "#..", "#.." },   // F
+            new[] { "###", "#..", "##.", "#..", "#.." },   // F
+            new[] { "###", ".#.", ".#.", ".#.", "###" },   // I
+            new[] { "###", "#.#", "#.#", "#.#", "###" },   // O
+            new[] { "#.#", "#.#", "##.", "#.#", "#.#" }    // K
+        };
+        void FxCoffiok()
+        {
+            ZHidden();
+            const double cs = 4; const int F = 35;           // клетка надписи и длина кадра
+            int w = CoffGlyphs.Length * 4 - 1;
+            double ox = FxC - w * cs / 2, oy = FxC - 5 * cs / 2;
+            var letters = new List<List<KV>>();
+            for (int i = 0; i < CoffGlyphs.Length; i++)
+            {
+                var l = new List<KV>();
+                for (int y = 0; y < 5; y++) for (int x = 0; x < 3; x++) if (CoffGlyphs[i][y][x] == '#') l.Add(Px.C(i * 4 + x, y));
+                letters.Add(l);
+            }
+            var all = letters.SelectMany(l => l).ToList();
+            Func<IEnumerable<KV>, Geometry> T = c => Px.Cells(c, cs, ox, oy);
+
+            // надпись: буквы по одной, пауза, затем рассыпается — одна дорожка кадров
+            var text = new List<Geometry>();
+            for (int k = 0; k < letters.Count; k++) { var g = T(letters.Take(k + 1).SelectMany(l => l)); text.Add(g); text.Add(g); }
+            var full = T(all);
+            for (int k = 0; k < 22; k++) text.Add(full);
+            int tDis = text.Count * F;
+            var order = all.OrderBy(c => zRnd.Next()).ToList();
+            for (int k = 7; k >= 1; k--) text.Add(T(order.Take(order.Count * k / 8)));
+            Px.PlayFrames(FxPath(null, ZInk), text, F, false, 0, true);
+
+            // курсор за последней напечатанной буквой
+            var cur = new List<Geometry>();
+            for (int k = 0; k < letters.Count; k++) { var g = T(new[] { Px.C(k * 4 + 3, 4) }); cur.Add(g); cur.Add(g); }
+            Px.PlayFrames(FxPath(null, "#FFFFFF"), cur, F, false, 0, true);
+
+            // блик ступеньками по надписи
+            var shine = new List<Geometry>();
+            for (int x = -2; x <= w; x++) { int xx = x; shine.Add(T(all.Where(c => c.Key >= xx && c.Key < xx + 2))); }
+            Px.PlayFrames(FxPath(null, "#FFFFFF", 0.9), shine, 22, false, letters.Count * 2 * F + 120, true);
+
+            // буква Z собирается из пикселей, пока надпись рассыпается
+            var zo = ZCells.OrderBy(c => zRnd.Next()).ToList();
+            var z = new List<Geometry>();
+            for (int k = 1; k <= 8; k++) z.Add(ZGeo(zo.Take(zo.Count * k / 8)));
+            int tZ = tDis + 2 * F;
+            Px.PlayFrames(FxPath(null, ZInk), z, F, false, tZ, true);
+            int tEnd = tZ + z.Count * F;
+            ZOn(tEnd); ZBump(tEnd);
+            Sparkle(FxC + 40, FxC - 40, "#FFFFFF", tEnd + 40);
+            FxDone(tEnd + 400);
+        }
+
         bool PlayFx(string name)
         {
             switch (name)
@@ -446,6 +505,7 @@ namespace ZapretCS
                 case "drop": FxDrop(); return true;
                 case "mosaic": FxMosaic(); return true;
                 case "rain": FxRain(); return true;
+                case "coffiok": FxCoffiok(); return true;
             }
             ZOn(0);
             return false;
