@@ -658,6 +658,13 @@ function Install-App {
         # значок поменялся — Windows держит старый в кэше, просим его обновить
         try { Start-Process -FilePath (Join-Path $env:WINDIR 'System32\ie4uinit.exe') -ArgumentList '-show' -WindowStyle Hidden -ErrorAction Stop } catch {}
     }
+    # для ярлыков — копия значка с именем по содержимому: новое имя Windows не берёт из старого кэша
+    try {
+        $h = (Get-FileHash -LiteralPath $icoDst -Algorithm SHA256).Hash.Substring(0, 8).ToLower()
+        $script:icoShort = Join-Path $app ('zapret-' + $h + '.ico')
+        if (-not (Test-Path -LiteralPath $script:icoShort)) { Copy-Item -LiteralPath $icoDst -Destination $script:icoShort -Force }
+        Get-ChildItem -LiteralPath $app -Filter 'zapret-*.ico' | Where-Object { $_.FullName -ne $script:icoShort } | Remove-Item -Force -ErrorAction SilentlyContinue
+    } catch { $script:icoShort = $icoDst }
     $launcher = "@echo off`r`nschtasks /run /tn `"ZapretGUI`" >nul 2>&1 && exit /b`r`nstart `"`" `"%~dp0app\Zapret.exe`"`r`n"
     [IO.File]::WriteAllText((Join-Path $script:dest 'Zapret.bat'), $launcher, [Text.Encoding]::ASCII)
     # настройка «без запроса прав» для приложения
@@ -705,7 +712,8 @@ function New-Shortcut {
     $sh = New-Object -ComObject WScript.Shell
     $l = $sh.CreateShortcut($path)
     $l.TargetPath = Join-Path $script:dest 'Zapret.bat'; $l.WorkingDirectory = $script:dest
-    $l.IconLocation = (Join-Path $script:dest 'app\zapret.ico') + ',0'; $l.WindowStyle = 7; $l.Description = 'Zapret'
+    $ico = if ($script:icoShort -and (Test-Path -LiteralPath $script:icoShort)) { $script:icoShort } else { Join-Path $script:dest 'app\zapret.ico' }
+    $l.IconLocation = $ico + ',0'; $l.WindowStyle = 7; $l.Description = 'Zapret'
     $l.Save()
 }
 function Register-NoPrompt {
