@@ -320,7 +320,12 @@ namespace ZapretCS
             Btn("CloseToExit").Click += (s, e) => Safe(() => { SetCloseAction("exit"); ExitApp(); });
 
             var pb = Btn("PowerBtn");
-            pb.Click += (s, e) => Safe(() => { if (State == "on") { StopZapret(); HideApply(); } else if (State == "off") StartZapret(); });
+            pb.Click += (s, e) => Safe(() =>
+            {
+                // Shift + клик при включении — анимация с подписью COFFIOK
+                if (State == "off" && (Keyboard.Modifiers & ModifierKeys.Shift) != 0) forceFx = "coffiok";
+                if (State == "on") { StopZapret(); HideApply(); } else if (State == "off") StartZapret();
+            });
             // пиксельная кнопка: при наведении подпрыгивает на 4 px, при нажатии «вдавливается»
             pb.MouseEnter += (s, e) => Px.Steps(A("PowerLift"), Anim.TY, 0, 0, -2, 50, -4);
             pb.MouseLeave += (s, e) => Px.Steps(A("PowerLift"), Anim.TY, 0, 0, -2, 50, 0);

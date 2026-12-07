@@ -69,8 +69,9 @@ namespace ZapretCS
         // ---- случайная анимация включения ----
         static readonly Random zRnd = new Random();
         int lastFx = -1;
+        string forceFx;   // анимация для следующего включения (Shift + клик — COFFIOK)
         static readonly string[] FxNames = { "type", "tetris", "coin", "dissolve", "glitch", "burst", "crt", "snake",
-            "lightning", "warp", "confetti", "sonar", "flip", "drop", "mosaic", "rain" };
+            "lightning", "warp", "confetti", "sonar", "flip", "drop", "mosaic", "rain", "coffiok" };
         readonly List<int> fxBag = new List<int>();   // «мешок»: все анимации по разу в случайном порядке, потом заново
 
         void PlayOn()
@@ -84,7 +85,10 @@ namespace ZapretCS
                 fxBag.AddRange(Enumerable.Range(0, FxNames.Length).OrderBy(x => zRnd.Next()));
                 if (fxBag[0] == lastFx) { fxBag.Add(fxBag[0]); fxBag.RemoveAt(0); }
             }
-            int fx = fxBag[0]; fxBag.RemoveAt(0);
+            int fx;
+            if (forceFx != null && Array.IndexOf(FxNames, forceFx) >= 0) { fx = Array.IndexOf(FxNames, forceFx); fxBag.Remove(fx); }
+            else { fx = fxBag[0]; fxBag.RemoveAt(0); }
+            forceFx = null;
             lastFx = fx;
             try { PlayFx(FxNames[fx]); }
             catch (Exception ex) { Log.Write("fx " + FxNames[fx] + ": " + ex.Message); FxClear(); Anim.Stop(A("ZFill"), Anim.OP); El("ZFill").Opacity = 1; }
