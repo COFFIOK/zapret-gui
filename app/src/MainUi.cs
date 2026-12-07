@@ -487,12 +487,12 @@ namespace ZapretCS
             if (prev != mode)
             {
                 visAt = DateTime.UtcNow.Ticks; Mon.Wake();
-                if (mode == "on" || mode == "off") WarpSync(false);
+                if (mode == "on" || mode == "off") WarpOnZapret(mode);
                 UpdateTrayIcon();
                 if (trayMenu != null && trayMenu.IsOpen) UpdateTrayMenu(false);
             }
             var status = Tb("StatusText"); var sub = Tb("SubText");
-            if (mode != "on") { sub.Foreground = (Brush)Win.FindResource("Muted"); sub.Cursor = null; sub.ToolTip = null; }
+            if (mode != "on") ResetSubText();
             switch (mode)
             {
                 case "on":

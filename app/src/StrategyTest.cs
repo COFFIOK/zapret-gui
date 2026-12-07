@@ -369,7 +369,7 @@ namespace ZapretCS
             bool first = true;
             testVideoNode = null;
             // через включённый WARP проверки шли бы мимо провайдера — отключаем его на время теста
-            if (Warp.Installed) { try { if (Warp.Status() != "Disconnected") Warp.Disconnect(); } catch (Exception ex) { Log.Write("warp test: " + ex.Message); } }
+            if (Warp.Installed) { try { Warp.TurnOff(); } catch (Exception ex) { Log.Write("warp test: " + ex.Message); } }
             if (targets.Any(t => t.Url == VideoNodeUrl))
             {
                 // после остановки winws сеть приходит в себя не сразу
@@ -425,9 +425,9 @@ namespace ZapretCS
                     {
                         sync.Phase = "warp";
                         bool wc = false; string wst = null;
-                        try { Warp.Connect(); wc = Warp.WaitConnected(15000, () => sync.Cancel || abortChecks); if (!wc) wst = Warp.Status(); }
+                        try { wc = Warp.TurnOn(() => sync.Cancel || abortChecks); if (!wc) wst = Warp.Status(); }
                         catch (Exception ex) { wst = ex.Message; }
-                        try { Warp.Disconnect(); } catch (Exception ex) { Log.Write("warp test off: " + ex.Message); }
+                        try { Warp.TurnOff(); } catch (Exception ex) { Log.Write("warp test off: " + ex.Message); }
                         wr.Tokens = new[] { "WARP:" + (wc ? "OK" : "ERR") };
                         if (!wc) wr.Diag = "WARP не подключился" + (wst != null ? " (" + wst + ")" : "");
                         total++; if (wc) ok++;

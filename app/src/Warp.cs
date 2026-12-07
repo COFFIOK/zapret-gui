@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.ServiceProcess;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -102,6 +103,68 @@ namespace ZapretCS
         }
         public static void Disconnect() { if (Installed) Run("disconnect"); }
 
+        // ---- служба WARP: работает, только пока WARP включён в Zapret ----
+        static string svcName;
+        static ServiceController Svc()
+        {
+            if (svcName == null)
+                foreach (var s in ServiceController.GetServices())
+                    using (s)
+                        if (s.ServiceName.Equals("CloudflareWARP", StringComparison.OrdinalIgnoreCase) || s.DisplayName.IndexOf("Cloudflare WARP", StringComparison.OrdinalIgnoreCase) >= 0)
+                        { svcName = s.ServiceName; break; }
+            return svcName == null ? null : new ServiceController(svcName);
+        }
+        public static bool Running
+        {
+            get
+            {
+                try { using (var s = Svc()) return s != null && s.Status == ServiceControllerStatus.Running; }
+                catch { return false; }
+            }
+        }
+        // служба не стартует вместе с Windows — её запускает Zapret
+        static void ManualStart()
+        {
+            if (svcName == null) using (Svc()) { }
+            if (svcName == null) return;
+            var p = Process.Start(new ProcessStartInfo("sc.exe", "config \"" + svcName + "\" start= demand") { UseShellExecute = false, CreateNoWindow = true });
+            p.WaitForExit(10000);
+        }
+        // включить: служба → регистрация и режим → подключение; true — подключился
+        public static bool TurnOn(Func<bool> cancel)
+        {
+            if (!Installed) return false;
+            ManualStart();
+            using (var s = Svc())
+            {
+                if (s == null) throw new Exception("служба WARP не найдена");
+                if (s.Status != ServiceControllerStatus.Running)
+                {
+                    if (s.Status != ServiceControllerStatus.StartPending) s.Start();
+                    s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(30));
+                }
+            }
+            for (int i = 0; i < 20 && Status() == null; i++) Thread.Sleep(500);   // warp-cli отвечает не сразу после старта службы
+            Connect();
+            return WaitConnected(20000, cancel);
+        }
+        // выключить: отключиться и остановить службу целиком
+        public static void TurnOff()
+        {
+            if (!Installed) return;
+            using (var s = Svc())
+            {
+                if (s == null || s.Status == ServiceControllerStatus.Stopped) { HideApp(); return; }
+                int c;
+                if (s.Status == ServiceControllerStatus.Running) Run("disconnect", 8000, out c);
+                s.Refresh();
+                if (s.Status != ServiceControllerStatus.StopPending && s.CanStop) s.Stop();
+                s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(20));
+            }
+            ManualStart();
+            HideApp();
+        }
+
         public static bool WaitConnected(int ms, Func<bool> cancel)
         {
             var until = DateTime.UtcNow.AddMilliseconds(ms);
@@ -150,6 +213,7 @@ namespace ZapretCS
             // сразу настраиваем: регистрация, режим «трафик и DNS», без окна WARP
             Thread.Sleep(1500); HideApp();
             Prepare();
+            TurnOff();   // служба запускается только из Zapret
         }
 
         // подпись Authenticode: Windows доверяет ей, и выдана она Cloudflare

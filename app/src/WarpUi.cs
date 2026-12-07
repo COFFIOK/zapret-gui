@@ -1,64 +1,62 @@
-// Zapret (C#) — тумблер Cloudflare WARP в настройках: WARP подключается, пока работает обход
+// Zapret (C#) — Cloudflare WARP (бета).
+// Настройки → «Бета»: тумблер добавляет WARP в Zapret (и скачивает его с сайта Cloudflare).
+// Главный экран: кнопка «WARP» под «Работает» — зелёная: WARP работает, красная: служба WARP остановлена. Нажатие включает и выключает.
+// WARP работает только вместе с обходом: выключился обход — служба WARP останавливается
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 
 namespace ZapretCS
 {
     partial class MainUi
     {
         bool warpBusy;
+        string warpSt;   // on — работает, off — служба остановлена, busy — включается/выключается
         readonly object warpLock = new object();
+        bool WarpFeature { get { return S.Bool("warp") && Warp.Installed; } }
 
         void WireWarp()
         {
             var tg = E<CheckBox>("WarpToggle");
-            tg.IsChecked = S.Bool("warp");
+            tg.IsChecked = WarpFeature;
+            tg.Click += (s, e) => Safe(() => SetWarpFeature(tg.IsChecked == true));
             RefreshWarpStatus();
-            // окно WARP могло запуститься с Windows до Zapret — убираем, WARP управляется отсюда
-            if (S.Bool("warp") && Warp.Installed) Background(Warp.HideApp, err => { if (err != null) Log.Err("warp hide", err); });
-            tg.Click += (s, e) => Safe(() => SetWarp(tg.IsChecked == true));
-            // надпись WARP под «Работает»: цвет темы — подключён, красная — нет; нажатие включает и выключает
+
             var sub = Tb("SubText");
             sub.MouseLeftButtonUp += (s, e) => Safe(() =>
             {
-                if (State != "on" || warpBusy) return;
+                if (State != "on" || !WarpFeature || warpBusy) return;
                 e.Handled = true;
-                bool on = !(S.Bool("warp") && Warp.Installed);
-                tg.IsChecked = on;
-                SetWarp(on);
+                bool on = warpSt != "on";
+                S.Set("warpOff", !on); S.Save();
+                WarpApply(on, true);
             });
+            sub.MouseEnter += (s, e) => { if (State == "on" && WarpFeature) sub.Background = Theme.B("#2A2F3A"); };
+            sub.MouseLeave += (s, e) => { if (State == "on" && WarpFeature) sub.Background = Theme.B("#1F232C"); };
+            // окно WARP могло запуститься с Windows — убираем, WARP управляется отсюда
+            if (WarpFeature) Background(Warp.HideApp, err => { if (err != null) Log.Err("warp hide", err); });
         }
 
-        void SetWarp(bool on)
+        // тумблер в настройках: добавить WARP в Zapret (скачать, если нужно) или убрать
+        void SetWarpFeature(bool on)
         {
             var tg = E<CheckBox>("WarpToggle");
             if (warpBusy) { tg.IsChecked = !on; return; }
             if (on && !Warp.Installed) { InstallWarp(tg); return; }
             S.Set("warp", on); S.Save();
-            Toast(on ? (State == "on" ? "WARP подключается…" : "WARP подключится вместе с обходом") : "WARP выключен");
-            WarpSync(!on);
-        }
-
-        string warpSt;   // последнее состояние WARP: Connected / Connecting / Disconnected
-        void UpdateWarpBadge()
-        {
-            if (State != "on") return;
-            var sub = Tb("SubText");
-            bool enabled = S.Bool("warp") && Warp.Installed;
-            bool conn = enabled && string.Equals(warpSt, "Connected", StringComparison.OrdinalIgnoreCase);
-            bool connecting = enabled && !conn && (warpBusy || string.Equals(warpSt, "Connecting", StringComparison.OrdinalIgnoreCase));
-            sub.Text = connecting ? "WARP…" : "WARP";
-            sub.Foreground = conn ? (System.Windows.Media.Brush)Win.FindResource("Accent") : connecting ? (System.Windows.Media.Brush)Win.FindResource("Muted") : Theme.B("#FF6B7A");
-            sub.Cursor = System.Windows.Input.Cursors.Hand;
-            sub.ToolTip = Translate.T(conn ? "WARP подключён — нажми, чтобы выключить" : connecting ? "WARP подключается…" : "нажми, чтобы включить WARP");
+            if (on) Toast("WARP добавлен — кнопка под «Работает»");
+            else { Toast("WARP убран"); WarpApply(false, false); }
+            UpdateWarpBadge();
+            RefreshWarpStatus();
         }
 
         void InstallWarp(CheckBox tg)
         {
             if (MessageBox.Show(Translate.T("Для WARP нужна программа Cloudflare WARP с сайта Cloudflare (около 130 МБ). Скачать и установить?\nУстанавливая её, ты принимаешь условия использования Cloudflare WARP."),
                 "Zapret", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) { tg.IsChecked = false; return; }
-            warpBusy = true; tg.IsEnabled = false; UpdateWarpBadge();
+            warpBusy = true; tg.IsEnabled = false;
             WarpText("скачиваю WARP…");
             int lastPct = -1;
             Background(() => Warp.Install((got, total) =>
@@ -78,45 +76,88 @@ namespace ZapretCS
                     return;
                 }
                 S.Set("warp", true); S.Save();
-                Toast("WARP установлен");
-                WarpSync(false);
-            });
-        }
-
-        // WARP нужен, пока работает обход (через обход WARP и пропускают); во время теста стратегий — нет
-        void WarpSync(bool turnedOff)
-        {
-            bool enabled = S.Bool("warp");
-            if (!Warp.Installed || (!enabled && !turnedOff)) return;
-            bool want = enabled && State == "on" && !testing;
-            bool connected = false;
-            warpSt = want ? "Connecting" : "Disconnected"; UpdateWarpBadge();
-            Background(() =>
-            {
-                lock (warpLock)
-                {
-                    if (want) { Warp.Connect(); connected = Warp.WaitConnected(20000, null); }
-                    else Warp.Disconnect();
-                }
-            }, err =>
-            {
-                if (err != null) Log.Err("warp", err);
-                else if (want && !connected && State == "on") Toast("WARP не подключился — попробуй другую стратегию", true);
+                warpSt = "off";
+                Toast("WARP добавлен — кнопка под «Работает»");
+                UpdateWarpBadge();
                 RefreshWarpStatus();
             });
         }
 
+        // включить или выключить WARP (служба целиком)
+        void WarpApply(bool on, bool userClick)
+        {
+            if (!Warp.Installed) return;
+            if (on && (State != "on" || testing || !S.Bool("warp"))) on = false;
+            warpBusy = true; warpSt = "busy"; UpdateWarpBadge();
+            bool ok = false;
+            Background(() =>
+            {
+                lock (warpLock)
+                {
+                    if (on) ok = Warp.TurnOn(null);
+                    else Warp.TurnOff();
+                }
+            }, err =>
+            {
+                warpBusy = false;
+                if (err != null) { Log.Err("warp", err); ok = false; }
+                if (on && !ok)
+                {
+                    // не подключился — служба не должна висеть зря
+                    Background(() => { lock (warpLock) Warp.TurnOff(); }, e2 => { warpSt = "off"; UpdateWarpBadge(); });
+                    Toast("WARP не подключился — попробуй другую стратегию", true);
+                    warpSt = "off";
+                }
+                else warpSt = on ? "on" : "off";
+                if (userClick && ok) Toast("WARP работает");
+                UpdateWarpBadge();
+                RefreshWarpStatus();
+            });
+        }
+
+        // обход включился — WARP включается, если пользователь его не выключал; обход выключился — служба WARP останавливается
+        void WarpOnZapret(string mode)
+        {
+            if (!Warp.Installed) return;
+            if (mode == "on") { if (S.Bool("warp") && !S.Bool("warpOff") && warpSt != "on" && !warpBusy) WarpApply(true, false); else UpdateWarpBadge(); }
+            else if (mode == "off" && !warpBusy && (warpSt == "on" || Warp.Running)) WarpApply(false, false);
+        }
+
+        // кнопка под «Работает»: видно, что на неё можно нажать
+        void UpdateWarpBadge()
+        {
+            if (State != "on") return;
+            var sub = Tb("SubText");
+            if (!WarpFeature) { ResetSubText(); return; }
+            bool on = warpSt == "on", busy = warpSt == "busy" || warpBusy;
+            sub.Inlines.Clear();
+            sub.Inlines.Add(new System.Windows.Documents.Run("  ") { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 11 });
+            sub.Inlines.Add(new System.Windows.Documents.Run(busy ? "WARP…" : "WARP") { FontWeight = FontWeights.SemiBold });
+            sub.Foreground = on ? (Brush)Win.FindResource("Accent") : busy ? (Brush)Win.FindResource("Muted") : Theme.B("#FF6B7A");
+            sub.Background = Theme.B(sub.IsMouseOver ? "#2A2F3A" : "#1F232C");
+            sub.Padding = new Thickness(12, 4, 12, 5);
+            sub.Cursor = Cursors.Hand;
+            sub.ToolTip = Translate.T(busy ? "WARP включается…" : on ? "WARP работает — нажми, чтобы выключить" : "WARP выключен — нажми, чтобы включить");
+        }
+        void ResetSubText()
+        {
+            var sub = Tb("SubText");
+            sub.Foreground = (Brush)Win.FindResource("Muted");
+            sub.Background = null; sub.Padding = new Thickness(0); sub.Cursor = null; sub.ToolTip = null;
+        }
+
+        // строка состояния в настройках
         void RefreshWarpStatus()
         {
-            if (!Warp.Installed) { WarpText(null); warpSt = null; UpdateWarpBadge(); return; }
-            string st = null;
-            Background(() => { st = Warp.Status(); }, err =>
+            if (warpBusy) return;
+            if (!Warp.Installed) { WarpText(null); return; }
+            bool run = false;
+            Background(() => { run = Warp.Running; }, err =>
             {
-                warpSt = st; UpdateWarpBadge();
                 if (warpBusy) return;
-                WarpText(st == null ? "WARP не отвечает" :
-                    st.Equals("Connected", StringComparison.OrdinalIgnoreCase) ? "● подключён" :
-                    st.Equals("Connecting", StringComparison.OrdinalIgnoreCase) ? "подключается…" : "не подключён");
+                if (!run && warpSt == "on") { warpSt = "off"; UpdateWarpBadge(); }
+                if (run && warpSt == null) { warpSt = "on"; UpdateWarpBadge(); }
+                WarpText(!S.Bool("warp") ? "установлен" : run ? "● работает" : "выключен");
             });
         }
 

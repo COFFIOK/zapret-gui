@@ -123,7 +123,7 @@ namespace ZapretCS
             Btn("SettingsClose").Click += (s, e) => CloseSettings();
             El("Dim").MouseLeftButtonUp += (s, e) => CloseSettings();
             Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && El("SettingsOverlay").Visibility == Visibility.Visible) CloseSettings(); };
-            for (int k = 0; k < 5; k++)
+            for (int k = 0; k < 6; k++)
             {
                 var nv = E<ToggleButton>("Nav" + k);
                 if (nv == null) continue;
@@ -159,7 +159,7 @@ namespace ZapretCS
 
         void ShowSetPage(int i, bool noAnim)
         {
-            for (int k = 0; k < 5; k++) { var p = El("SetPage" + k); if (p != null) p.Visibility = Visibility.Collapsed; }
+            for (int k = 0; k < 6; k++) { var p = El("SetPage" + k); if (p != null) p.Visibility = Visibility.Collapsed; }
             var pg = E<Panel>("SetPage" + i); pg.Visibility = Visibility.Visible;
             setPage = i;
             if (noAnim) return;
