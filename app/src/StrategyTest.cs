@@ -511,12 +511,22 @@ namespace ZapretCS
                 var bd = new Border { Background = Theme.B("#3DDC97"), CornerRadius = new CornerRadius(0), Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(10, 0, 0, 0) };
                 var bt = Txt("★ лучшая", 11, "#0F1115"); bt.FontWeight = FontWeights.SemiBold; bd.Child = bt; nameSp.Children.Add(bd);
             }
-            if (!r.Failed && r.Ws != null)
+            // вторая строка под названием: режим YouTube WS и подключился ли WARP
+            var warpRes = r.Failed || r.Details == null ? null : r.Details.FirstOrDefault(d => d.Group == "WARP" && d.Tokens.Length > 0);
+            if (!r.Failed && (r.Ws != null || warpRes != null))
             {
-                // режим YouTube WS — второй строкой под названием, чтобы не обрезался
                 var col0 = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 nameSp.VerticalAlignment = VerticalAlignment.Top; col0.Children.Add(nameSp);
-                var wl = Txt("YouTube WS: " + r.Ws, 11, "#9AA3B5"); wl.Margin = new Thickness(rank > 0 ? 22 : 0, 2, 0, 0); col0.Children.Add(wl);
+                var wl = Txt("", 11, "#9AA3B5"); wl.Margin = new Thickness(rank > 0 ? 22 : 0, 2, 0, 0);
+                if (r.Ws != null) wl.Inlines.Add(new System.Windows.Documents.Run("YouTube WS: " + r.Ws));
+                if (warpRes != null)
+                {
+                    bool wok = warpRes.Tokens.All(t => t.EndsWith(":OK"));
+                    if (r.Ws != null) wl.Inlines.Add(new System.Windows.Documents.Run("  ·  "));
+                    wl.Inlines.Add(new System.Windows.Documents.Run("WARP " + (wok ? "✓" : "✕")) { Foreground = Theme.B(wok ? "#3DDC97" : "#FF8C99") });
+                    if (!wok && warpRes.Diag.Length > 0) wl.ToolTip = warpRes.Diag;
+                }
+                col0.Children.Add(wl);
                 g.Children.Add(col0);
             }
             else g.Children.Add(nameSp);

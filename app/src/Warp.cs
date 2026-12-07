@@ -8,6 +8,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using Microsoft.Win32;
 
 namespace ZapretCS
 {
@@ -70,9 +71,35 @@ namespace ZapretCS
             Run("registration show", 8000, out c);
             if (c != 0) { string r = Run("registration new", 30000, out c); if (c != 0) Log.Write("warp registration: " + r); }
             Run("mode warp+doh", 8000, out c);
+            HideApp();
             ready = true;
         }
-        public static void Connect() { Prepare(); Run("connect"); }
+        public static void Connect() { Prepare(); Run("connect"); HideApp(); }
+
+        // WARP управляется только из Zapret: своё окно и значок в трее WARP не показывает и с Windows не запускается.
+        // Подключение держит служба WARP — ей окно не нужно
+        public static void HideApp()
+        {
+            foreach (var name in new[] { "Cloudflare WARP" })
+                foreach (var p in Process.GetProcessesByName(name))
+                    try { p.Kill(); } catch (Exception ex) { Log.Write("warp ui: " + ex.Message); } finally { p.Dispose(); }
+            foreach (var root in new[] { Registry.LocalMachine, Registry.CurrentUser })
+                foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+                    try
+                    {
+                        using (var b = RegistryKey.OpenBaseKey(root == Registry.LocalMachine ? RegistryHive.LocalMachine : RegistryHive.CurrentUser, view))
+                        using (var k = b.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                        {
+                            if (k == null) continue;
+                            foreach (var v in k.GetValueNames())
+                            {
+                                var d = Convert.ToString(k.GetValue(v));
+                                if (d != null && d.IndexOf("Cloudflare WARP.exe", StringComparison.OrdinalIgnoreCase) >= 0) k.DeleteValue(v, false);
+                            }
+                        }
+                    }
+                    catch (Exception ex) { Log.Write("warp autorun: " + ex.Message); }
+        }
         public static void Disconnect() { if (Installed) Run("disconnect"); }
 
         public static bool WaitConnected(int ms, Func<bool> cancel)
@@ -120,6 +147,9 @@ namespace ZapretCS
             // служба WARP поднимается не сразу
             for (int i = 0; i < 30 && Status() == null; i++) Thread.Sleep(1000);
             if (!Installed) throw new Exception("WARP не установился");
+            // сразу настраиваем: регистрация, режим «трафик и DNS», без окна WARP
+            Thread.Sleep(1500); HideApp();
+            Prepare();
         }
 
         // подпись Authenticode: Windows доверяет ей, и выдана она Cloudflare

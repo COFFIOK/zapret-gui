@@ -15,6 +15,8 @@ namespace ZapretCS
             var tg = E<CheckBox>("WarpToggle");
             tg.IsChecked = S.Bool("warp");
             RefreshWarpStatus();
+            // окно WARP могло запуститься с Windows до Zapret — убираем, WARP управляется отсюда
+            if (S.Bool("warp") && Warp.Installed) Background(Warp.HideApp, err => { if (err != null) Log.Err("warp hide", err); });
             tg.Click += (s, e) => Safe(() =>
             {
                 bool on = tg.IsChecked == true;
