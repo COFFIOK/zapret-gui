@@ -655,6 +655,8 @@ function Install-App {
     if (Test-Path -LiteralPath $icoDst) { try { $same = ([Convert]::ToBase64String([IO.File]::ReadAllBytes($icoDst)) -eq [Convert]::ToBase64String([IO.File]::ReadAllBytes($IconTmp))) } catch {} }
     if (-not $same) {
         for ($k = 0; $k -lt 5; $k++) { try { Copy-Item -LiteralPath $IconTmp -Destination $icoDst -Force -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 400 } }
+        # значок поменялся — Windows держит старый в кэше, просим его обновить
+        try { Start-Process -FilePath (Join-Path $env:WINDIR 'System32\ie4uinit.exe') -ArgumentList '-show' -WindowStyle Hidden -ErrorAction Stop } catch {}
     }
     $launcher = "@echo off`r`nschtasks /run /tn `"ZapretGUI`" >nul 2>&1 && exit /b`r`nstart `"`" `"%~dp0app\Zapret.exe`"`r`n"
     [IO.File]::WriteAllText((Join-Path $script:dest 'Zapret.bat'), $launcher, [Text.Encoding]::ASCII)
