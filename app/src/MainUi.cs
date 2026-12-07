@@ -492,11 +492,13 @@ namespace ZapretCS
                 if (trayMenu != null && trayMenu.IsOpen) UpdateTrayMenu(false);
             }
             var status = Tb("StatusText"); var sub = Tb("SubText");
+            if (mode != "on") { sub.Foreground = (Brush)Win.FindResource("Muted"); sub.Cursor = null; sub.ToolTip = null; }
             switch (mode)
             {
                 case "on":
                     status.Text = Translate.T("Работает");
                     sub.Text = Translate.T(detail);
+                    UpdateWarpBadge();   // вместо названия стратегии — надпись WARP
                     if (prev != "on")
                     {
                         status.Foreground = (Brush)Win.FindResource("Accent");
