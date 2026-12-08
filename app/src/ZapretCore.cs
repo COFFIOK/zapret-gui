@@ -25,6 +25,8 @@ namespace ZapretCS
         public const string Placeholder = "domain.example.abc";
         // сервер Zapret (чат, коды, таблица лидеров) на Cloudflare: у части провайдеров его режут, поэтому он всегда в списке обхода
         public const string ServerHost = "zapret-share.chodaniel07.workers.dev";
+        // служебные адреса в списке обхода (на экране «Моих сайтов» не видны): сервер Zapret и API Cloudflare WARP (регистрация WARP)
+        public static readonly string[] HiddenHosts = { ServerHost, "cloudflareclient.com" };
 
         // ---- какие версии zapret от Flowseal умеет запускать эта версия Zapret ----
         public const string Repo = "Flowseal/zapret-discord-youtube";
@@ -268,15 +270,16 @@ namespace ZapretCS
             {
                 var f = Path.Combine(Lists, "ipset-exclude-user.txt");
                 if (!File.Exists(f)) File.WriteAllText(f, "203.0.113.113/32\r\n", Encoding.ASCII);
-                if (!File.Exists(UserListFile)) File.WriteAllText(UserListFile, "# Never leave this file empty\r\n" + Placeholder + "\r\n" + ServerHost + "\r\n", new UTF8Encoding(false));
+                if (!File.Exists(UserListFile)) File.WriteAllText(UserListFile, "# Never leave this file empty\r\n" + Placeholder + "\r\n" + string.Join("\r\n", HiddenHosts) + "\r\n", new UTF8Encoding(false));
                 else
                 {
                     var lines = File.ReadAllLines(UserListFile, Encoding.UTF8).ToList();
-                    if (!lines.Any(l => l.Trim() == ServerHost))
+                    var miss = HiddenHosts.Where(h => !lines.Any(l => l.Trim() == h)).ToList();
+                    if (miss.Count > 0)
                     {
-                        // сразу после служебных строк, до групп «Моих сайтов» — в списке на экране его не видно
+                        // сразу после служебных строк, до групп «Моих сайтов» — в списке на экране их не видно
                         int at = lines.FindIndex(l => l.Trim() == Placeholder);
-                        lines.Insert(at >= 0 ? at + 1 : 0, ServerHost);
+                        lines.InsertRange(at >= 0 ? at + 1 : 0, miss);
                         File.WriteAllText(UserListFile, string.Join("\r\n", lines) + "\r\n", new UTF8Encoding(false));
                     }
                 }

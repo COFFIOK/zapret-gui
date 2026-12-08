@@ -105,7 +105,7 @@ namespace ZapretCS
                 {
                     // не подключился — служба не должна висеть зря
                     Background(() => { lock (warpLock) Warp.TurnOff(); }, e2 => { warpSt = "off"; UpdateWarpBadge(); });
-                    Toast("WARP не подключился — попробуй другую стратегию", true);
+                    Toast(Warp.LastError != null ? Translate.T("WARP не подключился") + ": " + Translate.T(Warp.LastError) : Translate.T("WARP не подключился — попробуй другую стратегию"), true);
                     warpSt = "off";
                 }
                 else warpSt = on ? "on" : "off";

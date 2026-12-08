@@ -64,26 +64,51 @@ namespace ZapretCS
         }
 
         // регистрация устройства (один раз) и режим «трафик и DNS»
+        // регистрация устройства (как «Приватный просмотр» в окне WARP — без входа в аккаунт) и режим «трафик и DNS».
+        // Регистрации нужна связь с API Cloudflare, поэтому повторяем, пока не получится (обычно — когда работает обход)
         static bool ready;
-        public static void Prepare()
+        public static string LastError;
+        public static bool Prepare()
         {
-            if (ready || !Installed) return;
+            if (ready) return true;
+            if (!Installed) return false;
             int c;
             Run("registration show", 8000, out c);
-            if (c != 0) { string r = Run("registration new", 30000, out c); if (c != 0) Log.Write("warp registration: " + r); }
+            if (c != 0)
+            {
+                string r = Run("registration new", 30000, out c);
+                if (c != 0)
+                {
+                    LastError = r.IndexOf("WARP API", StringComparison.OrdinalIgnoreCase) >= 0 ? "нет связи с Cloudflare" : r;
+                    Log.Write("warp registration: " + r);
+                    HideApp();
+                    return false;
+                }
+            }
             Run("mode warp+doh", 8000, out c);
             HideApp();
+            LastError = null;
             ready = true;
+            return true;
         }
-        public static void Connect() { Prepare(); Run("connect"); HideApp(); }
+        public static void Connect() { if (!Prepare()) return; Run("connect"); HideApp(); }
 
         // WARP управляется только из Zapret: своё окно и значок в трее WARP не показывает и с Windows не запускается.
         // Подключение держит служба WARP — ей окно не нужно
         public static void HideApp()
         {
-            foreach (var name in new[] { "Cloudflare WARP" })
-                foreach (var p in Process.GetProcessesByName(name))
-                    try { p.Kill(); } catch (Exception ex) { Log.Write("warp ui: " + ex.Message); } finally { p.Dispose(); }
+            // окно WARP (в новых версиях — «Cloudflare One Client»): любой процесс из папки WARP, кроме служебных warp-*
+            foreach (var p in Process.GetProcesses())
+                try
+                {
+                    string name = p.ProcessName;
+                    if (name.StartsWith("warp-", StringComparison.OrdinalIgnoreCase)) continue;
+                    bool ui = name.IndexOf("Cloudflare", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (!ui) { string path = null; try { path = p.MainModule.FileName; } catch { } ui = path != null && path.StartsWith(Dir, StringComparison.OrdinalIgnoreCase); }
+                    if (ui) p.Kill();
+                }
+                catch (Exception ex) { Log.Write("warp ui: " + ex.Message); }
+                finally { p.Dispose(); }
             foreach (var root in new[] { Registry.LocalMachine, Registry.CurrentUser })
                 foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
                     try
@@ -95,7 +120,7 @@ namespace ZapretCS
                             foreach (var v in k.GetValueNames())
                             {
                                 var d = Convert.ToString(k.GetValue(v));
-                                if (d != null && d.IndexOf("Cloudflare WARP.exe", StringComparison.OrdinalIgnoreCase) >= 0) k.DeleteValue(v, false);
+                                if (d != null && (d.IndexOf("Cloudflare WARP.exe", StringComparison.OrdinalIgnoreCase) >= 0 || d.IndexOf(Dir, StringComparison.OrdinalIgnoreCase) >= 0) && d.IndexOf("warp-svc", StringComparison.OrdinalIgnoreCase) < 0) k.DeleteValue(v, false);
                             }
                         }
                     }
@@ -145,6 +170,7 @@ namespace ZapretCS
                 }
             }
             for (int i = 0; i < 20 && Status() == null; i++) Thread.Sleep(500);   // warp-cli отвечает не сразу после старта службы
+            if (!Prepare()) return false;
             Connect();
             return WaitConnected(20000, cancel);
         }

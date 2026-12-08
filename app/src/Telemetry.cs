@@ -17,12 +17,14 @@ namespace ZapretCS
     {
         // счётчик пользователей: после установки или обновления — одна анонимная отметка «работает версия X»
         // (только номер версии; ни номера установки, ни других данных). Тестовые сборки из ZapretDev не считаются
+        volatile bool countBusy;
         void CountVersion()
         {
             string v = AppVersion;
-            if (S.Str("countedVer", "") == v) return;
+            if (S.Str("countedVer", "") == v || countBusy) return;
             string exe = System.Reflection.Assembly.GetExecutingAssembly().Location ?? "";
             if (exe.IndexOf("\\ZapretDev\\", StringComparison.OrdinalIgnoreCase) >= 0) return;
+            countBusy = true;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 try
@@ -33,6 +35,7 @@ namespace ZapretCS
                     else Log.Write("count version: HTTP " + st);
                 }
                 catch (Exception ex) { Log.Write("count version: " + ex.Message); }
+                finally { countBusy = false; }
             });
         }
 

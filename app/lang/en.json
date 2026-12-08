@@ -1,4 +1,6 @@
 {
+  "WARP не подключился": "WARP did not connect",
+  "нет связи с Cloudflare": "no connection to Cloudflare",
   "Cloudflare WARP (бета) — кнопка под «Работает»": "Cloudflare WARP (beta) — button under “Running”",
   "Новая анимация включения": "New power-on animation",
   "Новый значок приложения": "New app icon",

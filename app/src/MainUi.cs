@@ -493,6 +493,7 @@ namespace ZapretCS
             {
                 visAt = DateTime.UtcNow.Ticks; Mon.Wake();
                 if (mode == "on" || mode == "off") WarpOnZapret(mode);
+                if (mode == "on") CountVersion();   // без обхода сервер мог не ответить — повторяем, когда обход заработал
                 UpdateTrayIcon();
                 if (trayMenu != null && trayMenu.IsOpen) UpdateTrayMenu(false);
             }
