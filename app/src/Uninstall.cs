@@ -145,7 +145,7 @@ namespace ZapretCS
                     : "Zapret полностью удалён.";
                 try { trayIcon.Visible = false; } catch { }
                 Win.Hide();
-                MessageBox.Show(Translate.T(msg), "Zapret", MessageBoxButton.OK, MessageBoxImage.Information);
+                Inform("Zapret удалён", msg);
                 if (kept != null && Directory.Exists(kept)) try { Process.Start("explorer.exe", "\"" + kept + "\""); } catch { }
                 Environment.Exit(0);
             });

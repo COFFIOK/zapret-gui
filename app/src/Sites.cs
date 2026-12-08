@@ -257,8 +257,7 @@ namespace ZapretCS
                 int count = domains.Count;
                 rm.MouseLeftButtonUp += (s, e) => Safe(() =>
                 {
-                    var r = MessageBox.Show(Translate.T("Удалить группу «" + grp + "» (" + Plural(count) + ")?"), "Zapret", MessageBoxButton.YesNo, MessageBoxImage.Question);
-                    if (r != MessageBoxResult.Yes) return;
+                    if (!Ask("Удалить группу", Translate.T("Удалить группу «" + grp + "» (" + Plural(count) + ")?"), "Удалить", "Отмена", true)) return;
                     var gg = ReadUserGroups(); gg.Remove(grp); WriteUserGroups(gg);
                     expanded.Remove("u:" + grp);
                     RefreshSites(); Toast("Группа " + grp + " удалена"); MarkChanged();

@@ -54,8 +54,8 @@ namespace ZapretCS
 
         void InstallWarp(CheckBox tg)
         {
-            if (MessageBox.Show(Translate.T("Для WARP нужна программа Cloudflare WARP с сайта Cloudflare (около 130 МБ). Скачать и установить?\nУстанавливая её, ты принимаешь условия использования Cloudflare WARP."),
-                "Zapret", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) { tg.IsChecked = false; return; }
+            if (!Ask("Cloudflare WARP", "Для WARP нужна программа Cloudflare WARP с сайта Cloudflare (около 130 МБ). Скачать и установить?\n\nУстанавливая её, ты принимаешь [условия использования](https://www.cloudflare.com/application/terms/) и [политику конфиденциальности](https://www.cloudflare.com/application/privacypolicy/) Cloudflare WARP.", "Скачать", "Отмена"))
+            { tg.IsChecked = false; return; }
             warpBusy = true; tg.IsEnabled = false;
             WarpText("скачиваю WARP…");
             int lastPct = -1;

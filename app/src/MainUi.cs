@@ -164,10 +164,11 @@ namespace ZapretCS
         // окно «Скачиваю zapret…» до запуска основного окна; true — zapret поставлен
         bool InstallFittingZapret()
         {
-            if (MessageBox.Show("Не нашёл zapret, который подходит для этой версии Zapret.\nСкачать и установить подходящую версию zapret от Flowseal?", "Zapret", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return false;
+            if (!Ask("Нужен zapret", "Не нашёл zapret, который подходит для этой версии Zapret.\nСкачать и установить подходящую версию [zapret от Flowseal](https://github.com/Flowseal/zapret-discord-youtube)?", "Скачать", "Отмена")) return false;
             string parent = InHome ? HomeDir : System.IO.Path.GetDirectoryName(GuiDir.TrimEnd('\\'));
-            var txt = new TextBlock { Text = "Ищу подходящую версию zapret…", Margin = new Thickness(24), FontSize = 14, TextWrapping = TextWrapping.Wrap };
-            var w = new Window { Title = "Zapret", Width = 380, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen, Content = txt };
+            TextBlock txt;
+            var w = Progress("Установка zapret", out txt);
+            txt.Text = "Ищу подходящую версию zapret…";
             string error = null; bool ok = false;
             w.Loaded += (s, e) => new System.Threading.Thread(() =>
             {
@@ -184,7 +185,7 @@ namespace ZapretCS
                 w.Dispatcher.BeginInvoke(new Action(() => w.Close()));
             }) { IsBackground = true }.Start();
             w.ShowDialog();
-            if (!ok) MessageBox.Show("Не удалось установить zapret: " + error + "\nПроверь интернет и запусти Zapret снова.", "Zapret", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (!ok) Inform("Не получилось", "Не удалось установить zapret: " + error + "\nПроверь интернет и запусти Zapret снова.", true);
             return ok;
         }
 
