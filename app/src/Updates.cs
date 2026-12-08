@@ -23,10 +23,9 @@ namespace ZapretCS
         public const string UpdateRepo = "COFFIOK/zapret-gui";
         // что нового в этой версии (показывается после обновления)
         static readonly string[] WhatsNew = {
-            "Cloudflare WARP (бета) — кнопка под «Работает»",
-            "Новая анимация включения",
-            "Новый значок приложения",
-            "Вкладка «Бета» в настройках"
+            "Окна в стиле Zapret",
+            "WARP подключается надёжнее",
+            "Новый значок на ярлыке"
         };
         string UpdFlag { get { return System.IO.Path.Combine(GuiDir, "updated.flag"); } }
         bool updDoneShown;
