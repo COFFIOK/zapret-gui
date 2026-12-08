@@ -375,6 +375,46 @@ $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x
 $ui = @{}
 $xaml.SelectNodes('//*[@*[local-name()="Name"]]') | ForEach-Object { $n = $_.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml'); if ($n) { $ui[$n] = $win.FindName($n) } }
 
+# ---------- окно-сообщение в стиле Zapret (вместо стандартного окна Windows) ----------
+function Show-ZBox([string]$title, [string]$text, [string]$yes = 'Понятно', [string]$no = $null, [switch]$warn) {
+    $st = ''
+    foreach ($k in 'Btn', 'AccentBtn') { $n = $xaml.SelectSingleNode("//*[@*[local-name()='Key']='$k']"); if ($n) { $st += $n.OuterXml } }
+    $mark = if ($warn) { '#FFB547' } else { '#3DDC97' }
+    $bx = [xml](@"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="Zapret" Width="460" SizeToContent="Height" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+  WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI" Foreground="#E6E8EE" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>$st</Window.Resources>
+  <Grid Margin="6,6,12,12">
+    <Border Background="#08090B" Margin="6,6,-6,-6"/>
+    <Border Background="#1A1D24" BorderBrush="#2E3340" BorderThickness="2">
+      <StackPanel Margin="22,18,22,18">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+          <Border Width="10" Height="10" Background="$mark" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <TextBlock x:Name="Head" FontFamily="$([Security.SecurityElement]::Escape($PxFont))" TextOptions.TextRenderingMode="Aliased" FontSize="18" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock x:Name="Body" TextWrapping="Wrap" FontSize="13.5" LineHeight="20"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+          <Button x:Name="No" Style="{StaticResource Btn}" MinWidth="96" Margin="8,0,0,0" IsCancel="True"/>
+          <Button x:Name="Yes" Style="{StaticResource AccentBtn}" MinWidth="96" Margin="8,0,0,0" IsDefault="True"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>
+"@)
+    $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $bx))
+    $w.FindName('Head').Text = $title; $w.FindName('Body').Text = $text
+    $by = $w.FindName('Yes'); $bn = $w.FindName('No'); $by.Content = $yes
+    if ($no) { $bn.Content = $no } else { $bn.Visibility = 'Collapsed'; $by.IsCancel = $true }
+    $script:zboxRes = $false
+    $by.Add_Click({ $script:zboxRes = $true; $w.Close() }); $bn.Add_Click({ $w.Close() })
+    $w.Add_MouseLeftButtonDown({ try { $w.DragMove() } catch {} })
+    if ($win.IsVisible) { $w.Owner = $win } else { $w.WindowStartupLocation = 'CenterScreen'; $w.ShowInTaskbar = $true }
+    [void]$w.ShowDialog()
+    return $script:zboxRes
+}
+
 # ---------- анимации ----------
 $OP = [System.Windows.UIElement]::OpacityProperty
 $SX = [System.Windows.Media.ScaleTransform]::ScaleXProperty
@@ -655,7 +695,16 @@ function Install-App {
     if (Test-Path -LiteralPath $icoDst) { try { $same = ([Convert]::ToBase64String([IO.File]::ReadAllBytes($icoDst)) -eq [Convert]::ToBase64String([IO.File]::ReadAllBytes($IconTmp))) } catch {} }
     if (-not $same) {
         for ($k = 0; $k -lt 5; $k++) { try { Copy-Item -LiteralPath $IconTmp -Destination $icoDst -Force -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 400 } }
+        # значок поменялся — Windows держит старый в кэше, просим его обновить
+        try { Start-Process -FilePath (Join-Path $env:WINDIR 'System32\ie4uinit.exe') -ArgumentList '-show' -WindowStyle Hidden -ErrorAction Stop } catch {}
     }
+    # для ярлыков — копия значка с именем по содержимому: новое имя Windows не берёт из старого кэша
+    try {
+        $h = (Get-FileHash -LiteralPath $icoDst -Algorithm SHA256).Hash.Substring(0, 8).ToLower()
+        $script:icoShort = Join-Path $app ('zapret-' + $h + '.ico')
+        if (-not (Test-Path -LiteralPath $script:icoShort)) { Copy-Item -LiteralPath $icoDst -Destination $script:icoShort -Force }
+        Get-ChildItem -LiteralPath $app -Filter 'zapret-*.ico' | Where-Object { $_.FullName -ne $script:icoShort } | Remove-Item -Force -ErrorAction SilentlyContinue
+    } catch { $script:icoShort = $icoDst }
     $launcher = "@echo off`r`nschtasks /run /tn `"ZapretGUI`" >nul 2>&1 && exit /b`r`nstart `"`" `"%~dp0app\Zapret.exe`"`r`n"
     [IO.File]::WriteAllText((Join-Path $script:dest 'Zapret.bat'), $launcher, [Text.Encoding]::ASCII)
     # настройка «без запроса прав» для приложения
@@ -671,8 +720,46 @@ function Install-App {
 $ErrorActionPreference = 'SilentlyContinue'
 $dir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Add-Type -AssemblyName PresentationFramework
-$r = [System.Windows.MessageBox]::Show("Удалить Zapret?`n`nБудет удалена папка $dir вместе с zapret и твоими списками сайтов.", 'Удаление Zapret', 'YesNo', 'Question')
-if ($r -ne 'Yes') { exit }
+# окно в стиле Zapret: пиксельный заголовок, кнопки как в приложении
+function ZBox([string]$title, [string]$text, [string]$yes, [string]$no) {
+    $f = Get-ChildItem -LiteralPath (Join-Path $dir 'app\font') -Filter 'ZPixel*.ttf' | Select-Object -First 1
+    $px = if ($f) { [Security.SecurityElement]::Escape(([Uri]($f.DirectoryName + '\')).AbsoluteUri + '#ZPixel') } else { 'Segoe UI' }
+    $btn = '<ControlTemplate TargetType="Button"><Grid><Border Background="SH" Margin="3,3,0,0"/><Border x:Name="Bd" Background="{TemplateBinding Background}" Margin="0,0,3,3" Padding="16,9" BorderBrush="BR" BorderThickness="2"><ContentPresenter HorizontalAlignment="Center"/></Border></Grid><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#3DDC97"/></Trigger></ControlTemplate.Triggers></ControlTemplate>'
+    $x = [xml](@"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="Zapret" Width="460" SizeToContent="Height" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+  WindowStartupLocation="CenterScreen" Topmost="True" FontFamily="Segoe UI" Foreground="#E6E8EE" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Grid Margin="6,6,12,12">
+    <Border Background="#08090B" Margin="6,6,-6,-6"/>
+    <Border Background="#1A1D24" BorderBrush="#2E3340" BorderThickness="2">
+      <StackPanel Margin="22,18,22,18">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+          <Border Width="10" Height="10" Background="#FFB547" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <TextBlock x:Name="Head" FontFamily="$px" TextOptions.TextRenderingMode="Aliased" FontSize="18" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock x:Name="Body" TextWrapping="Wrap" FontSize="13.5" LineHeight="20"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+          <Button x:Name="No" Background="#22262F" Foreground="#E6E8EE" FontSize="13" Cursor="Hand" MinWidth="96" Margin="8,0,0,0" IsCancel="True">
+            <Button.Template>$($btn.Replace('SH', '#08090B').Replace('BR', '#2E3340'))</Button.Template></Button>
+          <Button x:Name="Yes" Background="#3DDC97" Foreground="#0F1115" FontWeight="Bold" FontSize="13" Cursor="Hand" MinWidth="96" Margin="8,0,0,0" IsDefault="True">
+            <Button.Template>$($btn.Replace('SH', '#1B5E42').Replace('BR', '#3DDC97'))</Button.Template></Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>
+"@)
+    $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
+    $w.FindName('Head').Text = $title; $w.FindName('Body').Text = $text
+    $by = $w.FindName('Yes'); $bn = $w.FindName('No'); $by.Content = $yes
+    if ($no) { $bn.Content = $no } else { $bn.Visibility = 'Collapsed'; $by.IsCancel = $true }
+    $script:res = $false
+    $by.Add_Click({ $script:res = $true; $w.Close() }); $bn.Add_Click({ $w.Close() })
+    $w.Add_MouseLeftButtonDown({ try { $w.DragMove() } catch {} })
+    [void]$w.ShowDialog()
+    return $script:res
+}
+if (-not (ZBox 'Удаление Zapret' "Удалить Zapret?`n`nБудет удалена папка $dir вместе с zapret и твоими списками сайтов." 'Удалить' 'Отмена')) { exit }
 Get-Process -Name winws | Stop-Process -Force
 Get-Process -Name 'Zapret', 'ZapretCS' | Where-Object { $_.Path -like "$dir\*" } | Stop-Process -Force
 Get-Process -Name 'TgWsProxy_windows' | Stop-Process -Force
@@ -683,8 +770,8 @@ Unregister-ScheduledTask -TaskName 'ZapretGUI Autostart' -Confirm:$false
 foreach ($tn in 'ZapretCS GUI', 'ZapretCS Autostart', 'ZapretCS Dev') { Unregister-ScheduledTask -TaskName $tn -Confirm:$false }
 foreach ($l in @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Zapret.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Zapret.lnk'))) { Remove-Item -LiteralPath $l -Force }
 Remove-Item -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ZapretGUI' -Recurse -Force
+[void](ZBox 'Удаление Zapret' 'Zapret удалён.' 'Понятно' $null)
 Start-Process cmd.exe -ArgumentList "/c timeout /t 2 /nobreak >nul & rmdir /s /q `"$dir`"" -WindowStyle Hidden
-[System.Windows.MessageBox]::Show('Zapret удалён.', 'Удаление Zapret') | Out-Null
 '@
     [IO.File]::WriteAllText((Join-Path $app 'uninstall.ps1'), $un, (New-Object System.Text.UTF8Encoding($true)))
     $unCmd = "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -Command `"Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \`"%~dp0uninstall.ps1\`"'`"`r`n"
@@ -703,7 +790,8 @@ function New-Shortcut {
     $sh = New-Object -ComObject WScript.Shell
     $l = $sh.CreateShortcut($path)
     $l.TargetPath = Join-Path $script:dest 'Zapret.bat'; $l.WorkingDirectory = $script:dest
-    $l.IconLocation = (Join-Path $script:dest 'app\zapret.ico') + ',0'; $l.WindowStyle = 7; $l.Description = 'Zapret'
+    $ico = if ($script:icoShort -and (Test-Path -LiteralPath $script:icoShort)) { $script:icoShort } else { Join-Path $script:dest 'app\zapret.ico' }
+    $l.IconLocation = $ico + ',0'; $l.WindowStyle = 7; $l.Description = 'Zapret'
     $l.Save()
 }
 function Register-NoPrompt {
@@ -877,7 +965,7 @@ function Begin-Install {
     $d = $ui.DirBox.Text.Trim().TrimEnd('\')
     if (-not $d) { return }
     if ($d -match '[^\x00-\x7F]' -and $d -ne $Existing) {
-        [System.Windows.MessageBox]::Show('В пути есть русские буквы — zapret с такими путями работает плохо. Выбери папку с латинскими буквами, например C:\Zapret.', 'Zapret', 'OK', 'Warning') | Out-Null
+        [void](Show-ZBox 'Другая папка' 'В пути есть русские буквы — zapret с такими путями работает плохо. Выбери папку с латинскими буквами, например C:\Zapret.' -warn)
         return
     }
     $script:dest = $d

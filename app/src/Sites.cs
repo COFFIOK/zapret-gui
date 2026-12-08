@@ -92,7 +92,7 @@ namespace ZapretCS
                 string s = l.Trim();
                 var m = Regex.Match(s, @"^#\s*@group\s+(.+)$");
                 if (m.Success) { cur = m.Groups[1].Value.Trim(); var _ = g[cur]; continue; }
-                if (s.Length == 0 || s.StartsWith("#") || s == ZapretCore.Placeholder || s == ZapretCore.ServerHost) continue;
+                if (s.Length == 0 || s.StartsWith("#") || s == ZapretCore.Placeholder || Array.IndexOf(ZapretCore.HiddenHosts, s) >= 0) continue;
                 string grp = cur ?? FindGroupFor(g, s);
                 if (!g[grp].Contains(s)) g[grp].Add(s);
             }
@@ -100,7 +100,7 @@ namespace ZapretCS
         }
         public static void WriteUserGroups(Groups g)
         {
-            var lines = new List<string> { "# Never leave this file empty", ZapretCore.Placeholder, ZapretCore.ServerHost };
+            var lines = new List<string> { "# Never leave this file empty", ZapretCore.Placeholder }; lines.AddRange(ZapretCore.HiddenHosts);
             foreach (var k in g.Keys)
             {
                 if (g[k].Count == 0) continue;
@@ -257,8 +257,7 @@ namespace ZapretCS
                 int count = domains.Count;
                 rm.MouseLeftButtonUp += (s, e) => Safe(() =>
                 {
-                    var r = MessageBox.Show(Translate.T("Удалить группу «" + grp + "» (" + Plural(count) + ")?"), "Zapret", MessageBoxButton.YesNo, MessageBoxImage.Question);
-                    if (r != MessageBoxResult.Yes) return;
+                    if (!Ask("Удалить группу", Translate.T("Удалить группу «" + grp + "» (" + Plural(count) + ")?"), "Удалить", "Отмена", true)) return;
                     var gg = ReadUserGroups(); gg.Remove(grp); WriteUserGroups(gg);
                     expanded.Remove("u:" + grp);
                     RefreshSites(); Toast("Группа " + grp + " удалена"); MarkChanged();

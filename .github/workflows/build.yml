@@ -48,6 +48,21 @@ jobs:
           .\installer\pack.ps1 -Version $v -Exe app\out\Zapret.exe -Ico app\zapret.ico -Font app\ui\ZPixel.ttf -Stub installer\stub.exe -Out out\ZapretSetup.exe
           Get-FileHash out\ZapretSetup.exe -Algorithm SHA256 | Format-List
 
+      - name: Синтаксис установщика и удаления
+        shell: pwsh
+        run: |
+          $bad = 0
+          function Check($name, $code) {
+            $e = $null; [void][System.Management.Automation.Language.Parser]::ParseInput($code, [ref]$null, [ref]$e)
+            foreach ($x in $e) { Write-Host "::error::${name}: line $($x.Extent.StartLineNumber): $($x.Message)"; $script:bad++ }
+          }
+          $t = [IO.File]::ReadAllText("$pwd\installer\setup-template.ps1")
+          Check 'setup-template.ps1' $t
+          $m = [regex]::Match($t, '\$un = @' + "'" + '\r?\n([\s\S]*?)\r?\n' + "'" + '@')
+          if ($m.Success) { Check 'uninstall.ps1' $m.Groups[1].Value } else { Write-Host '::error::uninstall.ps1 text not found'; $bad++ }
+          if ($bad) { exit 1 }
+          Write-Host 'installer syntax OK'
+
       - name: Самопроверка интерфейса
         shell: pwsh
         run: |

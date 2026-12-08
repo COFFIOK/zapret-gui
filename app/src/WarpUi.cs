@@ -54,8 +54,8 @@ namespace ZapretCS
 
         void InstallWarp(CheckBox tg)
         {
-            if (MessageBox.Show(Translate.T("Для WARP нужна программа Cloudflare WARP с сайта Cloudflare (около 130 МБ). Скачать и установить?\nУстанавливая её, ты принимаешь условия использования Cloudflare WARP."),
-                "Zapret", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) { tg.IsChecked = false; return; }
+            if (!Ask("Cloudflare WARP", "Для WARP нужна программа Cloudflare WARP с сайта Cloudflare (около 130 МБ). Скачать и установить?\n\nУстанавливая её, ты принимаешь [условия использования](https://www.cloudflare.com/application/terms/) и [политику конфиденциальности](https://www.cloudflare.com/application/privacypolicy/) Cloudflare WARP.", "Скачать", "Отмена"))
+            { tg.IsChecked = false; return; }
             warpBusy = true; tg.IsEnabled = false;
             WarpText("скачиваю WARP…");
             int lastPct = -1;
@@ -105,7 +105,7 @@ namespace ZapretCS
                 {
                     // не подключился — служба не должна висеть зря
                     Background(() => { lock (warpLock) Warp.TurnOff(); }, e2 => { warpSt = "off"; UpdateWarpBadge(); });
-                    Toast("WARP не подключился — попробуй другую стратегию", true);
+                    Toast(Warp.LastError != null ? Translate.T("WARP не подключился") + ": " + Translate.T(Warp.LastError) : Translate.T("WARP не подключился — попробуй другую стратегию"), true);
                     warpSt = "off";
                 }
                 else warpSt = on ? "on" : "off";
