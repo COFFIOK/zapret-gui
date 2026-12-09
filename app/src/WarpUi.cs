@@ -109,10 +109,42 @@ namespace ZapretCS
                     warpSt = "off";
                 }
                 else warpSt = on ? "on" : "off";
+                bool live = on && ok;
+                if (S.WarpLive != live) { S.WarpLive = live; S.Save(); }
                 if (userClick && ok) Toast("WARP работает");
                 UpdateWarpBadge();
                 RefreshWarpStatus();
             });
+        }
+
+        // при запуске Zapret: WARP мог остаться «подключённым» с прошлого раза (ПК выключили с работающим WARP),
+        // и тогда без запущенного WARP интернет не работает — возвращаем сеть в обычное состояние
+        void WarpRepairOnStart()
+        {
+            if (!Warp.Installed || !S.Warp || !S.WarpLive) return;
+            Log.Write("warp repair");
+            warpBusy = true;
+            bool fixedNet = false;
+            Background(() => { lock (warpLock) fixedNet = Warp.Repair(); }, err =>
+            {
+                warpBusy = false;
+                if (err != null) Log.Err("warp repair", err);
+                if (err != null || !fixedNet) { RefreshWarpStatus(); if (State == "on") WarpOnZapret("on"); return; }   // WARP уже работает — его ведёт обход
+                S.WarpLive = false; S.Save();
+                warpSt = "off";
+                if (State == "on") WarpOnZapret("on");   // обход уже включился (автозапуск) — теперь подключаем WARP
+                UpdateWarpBadge();
+            });
+        }
+        // выключение Windows или выход из Zapret — WARP отключается и не оставляет свои настройки сети
+        void WarpRelease()
+        {
+            if (!Warp.Installed || !S.Warp) return;
+            // Windows долго ждать не будет: если WARP сейчас включается в фоне, не ждём его дольше пары секунд
+            bool got = System.Threading.Monitor.TryEnter(warpLock, 2000);
+            try { if (Warp.Release() && S.WarpLive) { S.WarpLive = false; S.Save(); } }
+            catch (Exception ex) { Log.Err("warp release", ex); }
+            finally { if (got) System.Threading.Monitor.Exit(warpLock); }
         }
 
         // обход включился — WARP включается, если пользователь его не выключал; обход выключился — служба WARP останавливается

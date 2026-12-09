@@ -246,6 +246,7 @@ namespace ZapretCS
                 RefreshState();
                 Mon.Start();
                 timer.Start();
+                WarpRepairOnStart();
                 if (Program.AutoStart && State == "off") StartZapret();
                 if (S.AutoStartOnce) { S.AutoStartOnce = false; S.Save(); if (State == "off") StartZapret(); }
                 if (!Program.Tray) After(450, () => Safe(ShowUpdatedIfNeeded));
@@ -262,6 +263,8 @@ namespace ZapretCS
             Win.Deactivated += (s, e) => SetIdle(true);
             Win.StateChanged += (s, e) => SetIdle(Win.WindowState == WindowState.Minimized || !Win.IsActive);
             Win.Closed += (s, e) => app.Shutdown();
+            // выключение или перезагрузка Windows: WARP отключаем сразу, иначе после включения ПК не будет интернета
+            app.SessionEnding += (s, e) => WarpRelease();
 
             if (Program.Tray) { Win.ShowInTaskbar = false; Win.WindowState = WindowState.Minimized; }
             Win.Show();
@@ -404,6 +407,7 @@ namespace ZapretCS
         }
         void ExitApp()
         {
+            WarpRelease();
             Anim.D(A("Shell"), Anim.OP, 0, 180);
             After(190, () => Win.Close());
         }
