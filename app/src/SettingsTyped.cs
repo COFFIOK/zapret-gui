@@ -41,6 +41,8 @@ namespace ZapretCS
         public bool TrayHintShown { get => Bool("trayHintShown"); set => Set("trayHintShown", value); }
         public bool Warp { get => Bool("warp"); set => Set("warp", value); }
         public bool WarpOff { get => Bool("warpOff"); set => Set("warpOff", value); }
+        // WARP был подключён и не отключён штатно (ПК выключили с работающим WARP)
+        public bool WarpLive { get => Bool("warpLive"); set => Set("warpLive", value); }
 
         public bool Has(string key) => Raw(key) != null;
         public void Remove(string key) { d.Remove(key); }

@@ -116,6 +116,33 @@ namespace ZapretCS
         }
         public static void Disconnect() { if (Installed) Run("disconnect"); }
 
+        // выключение Windows или выход из Zapret: быстро отключаем WARP, чтобы он не оставил
+        // свои настройки сети (DNS, маршруты) — иначе после включения ПК интернет не работает, пока не запустится WARP
+        // true — WARP отключился (или и не работал)
+        public static bool Release()
+        {
+            if (!Installed || !Running) return true;
+            int c; Run("disconnect", 5000, out c);
+            if (svcName != null) Proc.Start("sc.exe", "stop \"" + svcName + "\"");
+            return c == 0;
+        }
+        // WARP остался «подключённым» с прошлого раза, а его служба не запущена: настройки сети WARP ещё действуют
+        // и интернет не работает. Запускаем службу, даём WARP отключиться и убрать свои настройки, останавливаем
+        // false — чинить нечего: WARP и так работает
+        public static bool Repair()
+        {
+            if (!Installed || Running) return false;
+            using (var s = Svc())
+            {
+                if (s == null) return false;
+                if (s.Status != ServiceControllerStatus.StartPending) s.Start();
+                s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(30));
+            }
+            for (int i = 0; i < 20 && Status() == null; i++) Thread.Sleep(500);
+            TurnOff();
+            return true;
+        }
+
         // ---- служба WARP: работает, только пока WARP включён в Zapret ----
         static string svcName;
         static ServiceController Svc()
