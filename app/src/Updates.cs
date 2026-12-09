@@ -340,7 +340,7 @@ namespace ZapretCS
                 Tb("AuSub").Text = Translate.T("Переношу твои сайты и настройки…"); Anim.D(A("AuFillS"), Anim.SX, 0.92, 400);
                 MigrateNow(ZapretCore.Root, newPath);
                 Tb("AuSub").Text = Translate.T("Перезапускаю на новой версии…"); Anim.D(A("AuFillS"), Anim.SX, 1, 500);
-                if (wasOn) S.Set("autoStartOnce", true);
+                if (wasOn) S.AutoStartOnce = true;
                 bool svc; ZapretCore.Stop(out svc);
                 File.WriteAllText(UpdFlag, "zapret:" + tag, new UTF8Encoding(false));
                 string old = ZapretCore.Root;

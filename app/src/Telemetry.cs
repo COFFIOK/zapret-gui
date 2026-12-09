@@ -17,34 +17,27 @@ namespace ZapretCS
     {
         // счётчик пользователей: после установки или обновления — одна анонимная отметка «работает версия X»
         // (только номер версии; ни номера установки, ни других данных). Тестовые сборки из ZapretDev не считаются
-        volatile bool countBusy;
         void CountVersion()
         {
             string v = AppVersion;
-            if (S.Str("countedVer", "") == v || countBusy) return;
+            if ((S.CountedVer ?? "") == v) return;
             string exe = System.Reflection.Assembly.GetExecutingAssembly().Location ?? "";
             if (exe.IndexOf("\\ZapretDev\\", StringComparison.OrdinalIgnoreCase) >= 0) return;
-            countBusy = true;
-            ThreadPool.QueueUserWorkItem(_ =>
+            Net.Retry("count version", () =>
             {
-                try
-                {
-                    int st;
-                    Net.ServerSend("POST", "/t/up", "{\"v\":\"" + v + "\"}", 15000, out st);
-                    if (st == 200) Win.Dispatcher.BeginInvoke(new Action(() => { S.Set("countedVer", v); S.Save(); }));
-                    else Log.Write("count version: HTTP " + st);
-                }
-                catch (Exception ex) { Log.Write("count version: " + ex.Message); }
-                finally { countBusy = false; }
+                Net.ServerSend("POST", "/t/up", "{\"v\":\"" + v + "\"}", 15000, out int st);
+                if (st != 200) { Log.Write($"count version: HTTP {st}"); return false; }
+                Win.Dispatcher.BeginInvoke(new Action(() => { S.CountedVer = v; S.Save(); }));
+                return true;
             });
         }
 
         void StartTelemetry()
         {
             CountVersion();
-            Btn("CsYes").Click += (s, e) => Safe(() => { S.Set("statsConsent", "yes"); S.Save(); CloseOverlay("Cs"); SendStatsOnce(true); });
-            Btn("CsNo").Click += (s, e) => Safe(() => { S.Set("statsConsent", "no"); S.Save(); CloseOverlay("Cs"); });
-            string c = S.Str("statsConsent", "");
+            Btn("CsYes").Click += (s, e) => Safe(() => { S.StatsConsent = "yes"; S.Save(); CloseOverlay("Cs"); SendStatsOnce(true); });
+            Btn("CsNo").Click += (s, e) => Safe(() => { S.StatsConsent = "no"; S.Save(); CloseOverlay("Cs"); });
+            string c = (S.StatsConsent ?? "");
             if (c == "yes") { SendStatsOnce(); return; }          // согласился, но в прошлый раз не получилось отправить
             if (c == "no") return;
             AskConsentWhenFree(3500);
@@ -55,7 +48,7 @@ namespace ZapretCS
         {
             After(delay, () =>
             {
-                if (S.Str("statsConsent", "") != "") return;
+                if ((S.StatsConsent ?? "") != "") return;
                 bool busy = !Win.IsVisible || Win.WindowState == WindowState.Minimized;
                 foreach (var n in new[] { "AuOverlay", "MigOverlay", "SettingsOverlay", "TestOverlay", "ShareOverlay", "FbOverlay", "UninstOverlay", "CloseOverlay", "QrOverlay", "LanOverlay" })
                 {
@@ -69,7 +62,7 @@ namespace ZapretCS
 
         void SendStatsOnce(bool thank = false)
         {
-            if (S.Str("statsConsent", "") != "yes" || S.Bool("statsSent")) return;
+            if ((S.StatsConsent ?? "") != "yes" || S.StatsSent) return;
             int sites = 0, groups = 0;
             try { var g = ReadUserGroups(); sites = g.Total; groups = g.Count; } catch (Exception logEx) { Log.Err("stats sites", logEx); }
             string gm = "", gt, gu; try { ZapretCore.ReadGame(out gm, out gt, out gu); } catch (Exception logEx) { Log.Err("stats game", logEx); }
@@ -81,30 +74,26 @@ namespace ZapretCS
                 { "lang", Translate.En ? "en" : "ru" },
                 { "theme", Theme.Light ? "light" : "dark" },
                 { "eco", Anim.Eco },
-                { "strat", S.Str("strategy", "") },
+                { "strat", (S.Strategy ?? "") },
                 { "on", State == "on" },
-                { "tg", S.Bool("tgEnabled") || tgState == "on" },
+                { "tg", S.TgEnabled || tgState == "on" },
                 { "autoupd", SafeExists(UpdFile) },
                 { "game", gm ?? "" },
                 { "sites", sites }, { "groups", groups },
                 { "home", InHome }
             };
             string json = new JavaScriptSerializer().Serialize(body);
-            ThreadPool.QueueUserWorkItem(_ =>
+            Net.Retry("statistics", () =>
             {
-                bool ok = false;
-                try
+                Net.ServerSend("POST", "/t/ping", json, 15000, out int st);
+                if (st >= 400) return false;
+                Win.Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    int st; Net.ServerSend("POST", "/t/ping", json, 15000, out st);
-                    ok = st < 400;
-                }
-                catch { }   // нет сети — попробуем при следующем запуске
-                if (ok) Win.Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    S.Set("statsSent", true); S.Save(); Log.Write("statistics sent once");
+                    S.StatsSent = true; S.Save(); Log.Write("statistics sent once");
                     if (thank) Toast("Спасибо!");
                 }));
-            });
+                return true;
+            }, tries: 10);
         }
 
         static bool SafeExists(string f) { try { return File.Exists(f); } catch { return false; } }

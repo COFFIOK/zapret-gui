@@ -149,9 +149,9 @@ namespace ZapretCS
         {
             PauseGlow();
             Win.Hide();
-            if (!S.Bool("trayHintShown"))
+            if (!S.TrayHintShown)
             {
-                S.Set("trayHintShown", true); S.Save();
+                S.TrayHintShown = true; S.Save();
                 try { trayIcon.ShowBalloonTip(4000, "Zapret", Translate.T("Zapret работает в трее. Нажми на значок, чтобы открыть, правая кнопка — меню."), WF.ToolTipIcon.None); } catch { }
             }
         }

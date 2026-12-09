@@ -86,7 +86,7 @@ namespace ZapretCS
             nick.TextChanged += (s, e) => El("FbNickHint").Visibility = nick.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             nick.KeyDown += (s, e) => { if (e.Key == Key.Enter) Safe(SaveNick); };
             Btn("FbNickSave").Click += (s, e) => Safe(SaveNick);
-            El("FbNickEdit").MouseLeftButtonUp += (s, e) => { fbEditNick = true; nick.Text = S.Str("chatNick", ""); UpdateChatUi(); nick.Focus(); nick.SelectAll(); };
+            El("FbNickEdit").MouseLeftButtonUp += (s, e) => { fbEditNick = true; nick.Text = (S.ChatNick ?? ""); UpdateChatUi(); nick.Focus(); nick.SelectAll(); };
             Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && Shown("FbOverlay") && !fbSending) CloseFeedback(); };
         }
 
@@ -101,7 +101,7 @@ namespace ZapretCS
             OpenOverlay("Fb");
             LoadChat(true);
             fbFastTimer.Start();
-            After(260, () => { if (string.IsNullOrEmpty(S.Str("chatNick", ""))) E<TextBox>("FbNickBox").Focus(); else E<TextBox>("FbText").Focus(); });
+            After(260, () => { if (string.IsNullOrEmpty((S.ChatNick ?? ""))) E<TextBox>("FbNickBox").Focus(); else E<TextBox>("FbText").Focus(); });
         }
 
         void CloseFeedback()
@@ -114,7 +114,7 @@ namespace ZapretCS
         // что показать внизу чата: ввод ника, блокировку или обычное поле
         void UpdateChatUi()
         {
-            string nick = S.Str("chatNick", "");
+            string nick = (S.ChatNick ?? "");
             bool needNick = fbEditNick || nick.Length < 2;
             bool banned = fbBanUntil != null;
             El("FbNickPanel").Visibility = needNick && !banned ? Visibility.Visible : Visibility.Collapsed;
@@ -133,7 +133,7 @@ namespace ZapretCS
         {
             string n = Regex.Replace(E<TextBox>("FbNickBox").Text ?? "", @"\s+", " ").Trim();
             if (n.Length < 2) { FbStatus(Translate.T("Ник — хотя бы 2 символа"), true); return; }
-            S.Set("chatNick", n); S.Save();
+            S.ChatNick = n; S.Save();
             fbEditNick = false;
             FbStatus("", false);
             UpdateChatUi();
@@ -165,7 +165,7 @@ namespace ZapretCS
         void LoadChat(bool seen)
         {
             if (fbLoading) return;
-            if (!S.Bool("chatStarted")) { ShowChatEmpty(); return; }
+            if (!S.ChatStarted) { ShowChatEmpty(); return; }
             fbLoading = true;
             var body = new Dictionary<string, object> { { "id", InstallId() }, { "after", fbLastN }, { "seen", seen } };
             ThreadPool.QueueUserWorkItem(_ =>
@@ -189,7 +189,7 @@ namespace ZapretCS
         // фоновая проверка: ответил ли автор, пока чат закрыт
         void CheckReplies()
         {
-            if (!S.Bool("chatStarted") || fbOpen) return;
+            if (!S.ChatStarted || fbOpen) return;
             var body = new Dictionary<string, object> { { "id", InstallId() }, { "peek", true } };
             ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -212,13 +212,13 @@ namespace ZapretCS
             string text = box.Text.Trim();
             var img = fbPendingImg;
             if (text.Length == 0 && img == null) return;
-            bool first = !S.Bool("chatStarted");
+            bool first = !S.ChatStarted;
             string kind = E<RadioButton>("FbKindIdea").IsChecked == true ? "idea" : E<RadioButton>("FbKindOther").IsChecked == true ? "other" : "bug";
             var os = Environment.OSVersion.Version;
             var body = new Dictionary<string, object> {
                 { "id", InstallId() }, { "v", AppVersion }, { "z", ZapretCore.LocalVersion ?? "" },
                 { "os", os.Major + "." + os.Minor + "." + os.Build }, { "lang", Translate.En ? "en" : "ru" },
-                { "kind", kind }, { "text", text }, { "nick", S.Str("chatNick", "") }, { "strat", S.Str("strategy", "") }, { "on", State == "on" }
+                { "kind", kind }, { "text", text }, { "nick", (S.ChatNick ?? "") }, { "strat", (S.Strategy ?? "") }, { "on", State == "on" }
             };
             if (E<CheckBox>("FbLog").IsChecked == true) body["log"] = LogTail(60, 6000);
 
@@ -255,7 +255,7 @@ namespace ZapretCS
                     FbStatus("", false);
                     box.Text = "";
                     SetChatImage(null);
-                    if (first) { S.Set("chatStarted", true); S.Save(); }
+                    if (first) { S.ChatStarted = true; S.Save(); }
                     // журнал после первого сообщения об ошибке обычно уже не нужен
                     E<CheckBox>("FbLog").IsChecked = false;
                     LoadChat(true);
@@ -455,11 +455,11 @@ namespace ZapretCS
         // случайный номер установки — по нему сервер находит переписку
         string InstallId()
         {
-            string id = S.Str("tid");
+            string id = S.Tid;
             if (string.IsNullOrEmpty(id) || !Regex.IsMatch(id, "^[0-9a-f]{32}$"))
             {
                 id = Guid.NewGuid().ToString("N");
-                S.Set("tid", id); S.Save();
+                S.Tid = id; S.Save();
             }
             return id;
         }

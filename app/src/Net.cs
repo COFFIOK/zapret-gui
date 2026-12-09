@@ -2,7 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
+using System.Threading;
 using System.Text;
 using System.Web.Script.Serialization;
 
@@ -118,5 +120,50 @@ namespace ZapretCS
             }
         }
 
+
+        // ---- фоновые отправки с повтором (счётчик, статистика, таблица лидеров) ----
+        // Одно правило: при ошибке — снова через delaySec секунд, и сразу, как заработал обход (Kick).
+        // Задание с тем же именем заменяет прежнее; после tries неудач задание снимается
+        sealed class RetryJob { public string Name; public Func<bool> Try; public int Left, Delay, Busy; public DateTime Next; }
+        static readonly List<RetryJob> retryJobs = new List<RetryJob>();
+        static Timer retryTimer;
+
+        public static void Retry(string name, Func<bool> attempt, int tries = 20, int delaySec = 60)
+        {
+            var job = new RetryJob { Name = name, Try = attempt, Left = tries, Delay = delaySec, Next = DateTime.UtcNow };
+            lock (retryJobs)
+            {
+                retryJobs.RemoveAll(j => j.Name == name);
+                retryJobs.Add(job);
+                if (retryTimer == null) retryTimer = new Timer(_ => RunDue(false), null, 15000, 15000);
+            }
+            ThreadPool.QueueUserWorkItem(_ => RunJob(job));
+        }
+
+        // обход заработал — пробуем всё отложенное сразу
+        public static void Kick() => RunDue(true);
+
+        static void RunDue(bool all)
+        {
+            List<RetryJob> due;
+            lock (retryJobs) due = retryJobs.Where(j => all || j.Next <= DateTime.UtcNow).ToList();
+            foreach (var j in due) ThreadPool.QueueUserWorkItem(_ => RunJob(j));
+        }
+
+        static void RunJob(RetryJob j)
+        {
+            if (Interlocked.Exchange(ref j.Busy, 1) == 1) return;
+            bool ok = false;
+            try { ok = j.Try(); }
+            catch (Exception ex) { Log.Write($"retry {j.Name}: {ex.Message}"); }
+            finally { Interlocked.Exchange(ref j.Busy, 0); }
+            lock (retryJobs)
+            {
+                if (!retryJobs.Contains(j)) return;
+                if (ok) { retryJobs.Remove(j); return; }
+                if (--j.Left <= 0) { retryJobs.Remove(j); Log.Write($"retry {j.Name}: не получилось, отложено до следующего запуска"); return; }
+                j.Next = DateTime.UtcNow.AddSeconds(j.Delay);
+            }
+        }
     }
 }

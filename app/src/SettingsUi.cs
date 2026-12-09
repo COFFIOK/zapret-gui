@@ -41,7 +41,7 @@ namespace ZapretCS
             SelectByTag(E<ComboBox>("YtWsBox"), ZapretCore.YoutubeWsMode());
             if (E<ComboBox>("YtWsBox").SelectedItem == null) E<ComboBox>("YtWsBox").SelectedIndex = 1;
             E<CheckBox>("UpdToggle").IsChecked = File.Exists(UpdFile);
-            E<CheckBox>("WinToggle").IsChecked = S.Bool("showWindow");
+            E<CheckBox>("WinToggle").IsChecked = S.ShowWindow;
             // задачи Windows проверяем в фоне: schtasks небыстрый, окно ждать не должно
             bool hasAuto = false;
             Background(() =>
@@ -54,8 +54,8 @@ namespace ZapretCS
             FillAccents();
             loading = false;
 
-            E<ComboBox>("ThemeBox").SelectionChanged += (s, e) => Safe(() => { if (loading) return; var v = Tag(E<ComboBox>("ThemeBox")); if (v != (Theme.Light ? "light" : "dark")) { S.Set("theme", v); RestartApp(); } });
-            E<ComboBox>("LangBox").SelectionChanged += (s, e) => Safe(() => { if (loading) return; var v = Tag(E<ComboBox>("LangBox")); if (v != (Translate.En ? "en" : "ru")) { S.Set("lang", v); RestartApp(); } });
+            E<ComboBox>("ThemeBox").SelectionChanged += (s, e) => Safe(() => { if (loading) return; var v = Tag(E<ComboBox>("ThemeBox")); if (v != (Theme.Light ? "light" : "dark")) { S.Theme = v; RestartApp(); } });
+            E<ComboBox>("LangBox").SelectionChanged += (s, e) => Safe(() => { if (loading) return; var v = Tag(E<ComboBox>("LangBox")); if (v != (Translate.En ? "en" : "ru")) { S.Lang = v; RestartApp(); } });
             E<ComboBox>("GameBox").SelectionChanged += (s, e) => Safe(() =>
             {
                 if (loading) return;
@@ -88,7 +88,7 @@ namespace ZapretCS
             eco.Click += (s, e) => Safe(() =>
             {
                 bool v = eco.IsChecked == true;
-                S.Set("eco", v); S.Save();
+                S.Eco = v; S.Save();
                 Anim.Eco = v;
                 PauseGlow();
                 if (v)
@@ -108,7 +108,7 @@ namespace ZapretCS
                 }
             });
             WireWarp();
-            E<CheckBox>("WinToggle").Click += (s, e) => Safe(() => { S.Set("showWindow", E<CheckBox>("WinToggle").IsChecked == true); S.Save(); MarkChanged(); });
+            E<CheckBox>("WinToggle").Click += (s, e) => Safe(() => { S.ShowWindow = E<CheckBox>("WinToggle").IsChecked == true; S.Save(); MarkChanged(); });
             E<CheckBox>("AutoRunToggle").Click += (s, e) => Safe(() =>
             {
                 if (E<CheckBox>("AutoRunToggle").IsChecked == true) { WinTasks.EnableAutoRun(); Toast("Готово: Zapret будет запускаться вместе с Windows"); }
@@ -152,7 +152,7 @@ namespace ZapretCS
                 b.MouseEnter += (s, e) => { Anim.D(st, Anim.SX, 1.18, 160); Anim.D(st, Anim.SY, 1.18, 160); };
                 b.MouseLeave += (s, e) => { Anim.D(st, Anim.SX, 1, 160); Anim.D(st, Anim.SY, 1, 160); };
                 string col = c;
-                b.Click += (s, e) => Safe(() => { if (!string.Equals(col, Theme.Accent, StringComparison.OrdinalIgnoreCase)) { S.Set("accent", col); RestartApp(); } });
+                b.Click += (s, e) => Safe(() => { if (!string.Equals(col, Theme.Accent, StringComparison.OrdinalIgnoreCase)) { S.Accent = col; RestartApp(); } });
                 panel.Children.Add(b);
             }
         }

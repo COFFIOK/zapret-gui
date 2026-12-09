@@ -18,12 +18,8 @@ namespace ZapretCS
         // запуск команды без окна; код выхода или -1, если запустить не удалось
         public static int Run(string exe, string args)
         {
-            try
-            {
-                using (var p = Process.Start(new ProcessStartInfo(exe, args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true }))
-                { p.StandardOutput.ReadToEnd(); p.WaitForExit(15000); return p.ExitCode; }
-            }
-            catch (Exception logEx) { Log.Err("run " + exe, logEx); return -1; }
+            var r = Proc.Run(exe, args, 15000);
+            return r.TimedOut ? -1 : r.Code;
         }
 
         public static bool Exists(string name) { return Run("schtasks.exe", "/query /tn \"" + name + "\"") == 0; }

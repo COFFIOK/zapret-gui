@@ -55,7 +55,7 @@ namespace ZapretCS
         {
             var box = E<ComboBox>("StrategyBox");
             var curItem = box.SelectedItem as ComboBoxItem;
-            string cur = curItem != null ? curItem.Tag as string : S.Str("strategy", "general") + ".bat";
+            string cur = curItem != null ? curItem.Tag as string : (S.Strategy ?? "general") + ".bat";
             var files = ZapretCore.Strategies().ToList();
             var sc = Scores();
             var order = files.Select((f, i) => new { f, i, s = sc.ContainsKey(f) ? sc[f] : null })
@@ -135,8 +135,8 @@ namespace ZapretCS
         List<string> Chain()
         {
             var c = new List<string>();
-            string main = S.Str("fallbackMain", null) ?? (S.Str("strategy", "general") + ".bat");
-            foreach (var f in new[] { main, S.Str("fallback1", ""), S.Str("fallback2", "") })
+            string main = S.FallbackMain ?? ((S.Strategy ?? "general") + ".bat");
+            foreach (var f in new[] { main, (S.Fallback1 ?? ""), (S.Fallback2 ?? "") })
                 if (!string.IsNullOrEmpty(f) && !c.Contains(f, StringComparer.OrdinalIgnoreCase) && File.Exists(System.IO.Path.Combine(ZapretCore.Root, f))) c.Add(f);
             return c;
         }

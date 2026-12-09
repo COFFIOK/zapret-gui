@@ -88,7 +88,7 @@ namespace ZapretCS
             El("UninstChoice").IsEnabled = false;
             Btn("UninstGo").IsEnabled = false; Btn("UninstCancel").IsEnabled = false;
             Btn("UninstGo").Content = Translate.T("Удаляю…");
-            string home = HomeDir, root = ZapretCore.Root, strategy = S.Str("strategy");
+            string home = HomeDir, root = ZapretCore.Root, strategy = S.Strategy;
             bool rootInside = ZapretInsideHome;
             try { StopTg(); } catch (Exception logEx) { Log.Err("uninstall tg", logEx); }
             try { LanEt.Stop(); LanEt.RemoveFirewall(); } catch (Exception logEx) { Log.Err("uninstall lan", logEx); }

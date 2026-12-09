@@ -309,13 +309,8 @@ namespace ZapretCS
 
         static string Run(string exe, string args, int ms)
         {
-            var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
-            using (var p = Process.Start(psi))
-            {
-                var outTask = p.StandardOutput.ReadToEndAsync();
-                if (!p.WaitForExit(ms)) { try { p.Kill(); } catch { } return null; }
-                return outTask.Result;
-            }
+            var r = Proc.Run(exe, args, ms, encoding: Encoding.UTF8);
+            return r.TimedOut || r.Code == Proc.NotStarted ? null : r.Out;
         }
 
         // список участников; null — EasyTier ещё не отвечает
@@ -368,8 +363,8 @@ namespace ZapretCS
 
             // доступ только через «Бета-тестирование» в настройках
             var beta = E<CheckBox>("BetaToggle");
-            beta.IsChecked = S.Bool("betaLan");
-            El("LanBtn").Visibility = S.Bool("betaLan") ? Visibility.Visible : Visibility.Collapsed;
+            beta.IsChecked = S.BetaLan;
+            El("LanBtn").Visibility = S.BetaLan ? Visibility.Visible : Visibility.Collapsed;
             beta.Click += (s, e) => Safe(() => SetBeta(beta.IsChecked == true));
 
             // выход из Zapret — сеть выключается (закрытие в трей сеть не трогает)
@@ -390,9 +385,9 @@ namespace ZapretCS
             E<TextBlock>("LanRoomCode").MouseLeftButtonUp += (s, e) => { LanCopyText(lanCode); LanStatus("Код скопирован — отправь его друзьям", "#3DDC97"); };
 
             var nick = E<TextBox>("LanNick"); var code = E<TextBox>("LanCode"); var nodes = E<TextBox>("LanNodes");
-            nick.Text = S.Str("lanNick", S.Str("fbNick", Environment.UserName));
-            code.Text = S.Str("lanLastRoom", "");
-            nodes.Text = S.Str("lanNodes", "");
+            nick.Text = (S.LanNick ?? S.ChatNick ?? Environment.UserName);
+            code.Text = (S.LanLastRoom ?? "");
+            nodes.Text = (S.LanNodes ?? "");
             Action hint = () => El("LanCodeHint").Visibility = code.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             code.TextChanged += (s, e) => hint(); hint();
             code.KeyDown += (s, e) => { if (e.Key == Key.Enter) Safe(LanJoinTyped); };
@@ -421,7 +416,7 @@ namespace ZapretCS
         // включили бета-тестирование — появляется кнопка и сразу ставится EasyTier; выключили — сеть останавливается и удаляется
         void SetBeta(bool on)
         {
-            S.Set("betaLan", on); S.Save();
+            S.BetaLan = on; S.Save();
             var btn = El("LanBtn");
             if (on)
             {
@@ -438,7 +433,7 @@ namespace ZapretCS
                         string v = LanEt.Install(m => Win.Dispatcher.BeginInvoke(new Action(() => LanStatus(m, "#FFB547"))));
                         Win.Dispatcher.BeginInvoke(new Action(() =>
                         {
-                            lanBusy = false; S.Set("lanEtVer", v); S.Save();
+                            lanBusy = false; S.LanEtVer = v; S.Save();
                             LanStatus("Готово к подключению", "#8A90A0");
                             Toast("Игровая сеть (бета) готова — значок в заголовке");
                         }));
@@ -474,11 +469,11 @@ namespace ZapretCS
         {
             // тексты ставим при открытии: перевод интерфейса при запуске сбрасывает пустые поля
             var nick = E<TextBox>("LanNick");
-            if (nick.Text.Trim() == "") nick.Text = S.Str("lanNick", S.Str("fbNick", Environment.UserName));
+            if (nick.Text.Trim() == "") nick.Text = (S.LanNick ?? S.ChatNick ?? Environment.UserName);
             if (lanCode == null && !lanBusy) LanStatus(LanEt.Installed ? "Готово к подключению" : "EasyTier скачается при первом подключении (≈30 МБ)", "#8A90A0");
             OpenOverlay("Lan");
             if (lanCode != null) LanPoll();
-            var ver = S.Str("lanEtVer", "");
+            var ver = (S.LanEtVer ?? "");
             E<TextBlock>("LanEtVer").Text = ver == "" ? "" : "EasyTier " + ver;
         }
 
@@ -497,19 +492,19 @@ namespace ZapretCS
             string nodes = E<TextBox>("LanNodes").Text.Trim();
             string bad = LanEt.CheckNodes(nodes);
             if (bad != null) { LanStatus("Узел записан неверно: " + bad + " — нужно как tcp://1.2.3.4:11010", "#FF5E62"); return; }
-            S.Set("lanNick", nick); S.Set("lanNodes", nodes); S.Save();
+            S.LanNick = nick; S.LanNodes = nodes; S.Save();
             lanBusy = true;
             LanStatus("Подготовка…", "#FFB547");
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 try
                 {
-                    if (!LanEt.Installed) { string v = LanEt.Install(m => Win.Dispatcher.BeginInvoke(new Action(() => LanStatus(m, "#FFB547")))); S.Set("lanEtVer", v); }
+                    if (!LanEt.Installed) { string v = LanEt.Install(m => Win.Dispatcher.BeginInvoke(new Action(() => LanStatus(m, "#FFB547")))); S.LanEtVer = v; }
                     LanEt.Start(c, nick, nodes);
                     Win.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         lanBusy = false;
-                        lanCode = c; S.Set("lanLastRoom", c); S.Save();
+                        lanCode = c; S.LanLastRoom = c; S.Save();
                         E<TextBox>("LanCode").Text = c;
                         E<TextBlock>("LanRoomCode").Text = c;
                         E<TextBlock>("LanMyIp").Text = "…";
@@ -550,7 +545,7 @@ namespace ZapretCS
                 try
                 {
                     string v = LanEt.Install(m => Win.Dispatcher.BeginInvoke(new Action(() => LanStatus(m, "#FFB547"))));
-                    S.Set("lanEtVer", v); S.Save();
+                    S.LanEtVer = v; S.Save();
                     Win.Dispatcher.BeginInvoke(new Action(() => { lanBusy = false; LanStatus("EasyTier " + v + " готов", "#3DDC97"); }));
                 }
                 catch (Exception ex) { Win.Dispatcher.BeginInvoke(new Action(() => { lanBusy = false; LanStatus("Не получилось: " + ex.Message, "#FF5E62"); })); }

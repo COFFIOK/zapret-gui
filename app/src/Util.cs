@@ -40,7 +40,7 @@ namespace ZapretCS
     }
 
     // Настройки хранятся в том же gui-settings.json, что и у старого приложения
-    class Settings
+    partial class Settings
     {
         readonly string path;
         Dictionary<string, object> d = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
@@ -57,6 +57,7 @@ namespace ZapretCS
                 }
             }
             catch (Exception ex) { Log.Write("settings: " + ex.Message); }
+            Migrate();
         }
 
         public string Str(string key, string def = null)

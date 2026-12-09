@@ -66,7 +66,7 @@ namespace ZapretCS
             int yt = list.FindLastIndex(t => t.Group == "YouTube");
             if (yt >= 0) list.Insert(yt + 1, new TestTarget { Name = "YouTubeVideoServer", Url = VideoNodeUrl, Group = "YouTube" });
             // WARP: подключится ли он с этой стратегией (только если WARP включён в настройках)
-            if (S.Bool("warp") && Warp.Installed) list.Add(new TestTarget { Name = "Cloudflare", Url = WarpUrl, Group = "WARP" });
+            if (S.Warp && Warp.Installed) list.Add(new TestTarget { Name = "Cloudflare", Url = WarpUrl, Group = "WARP" });
             return list;
         }
         static string ShortName(string n) { var m = Regex.Match(n, @"^general\s*\((.+)\)$"); return m.Success ? m.Groups[1].Value : n; }
@@ -237,21 +237,12 @@ namespace ZapretCS
         // Все запуски видит «Остановить» (liveCurl) и может прервать их сразу
         static int RunCurl(string args, int waitMs, out string stdout, out string stderr)
         {
-            stdout = ""; stderr = "";
-            var psi = new ProcessStartInfo(CurlExe(), args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-            using (var p = Process.Start(psi))
-            {
-                lock (liveCurl) liveCurl.Add(p);
-                try
-                {
-                    var errTask = p.StandardError.ReadToEndAsync();
-                    stdout = p.StandardOutput.ReadToEnd();
-                    if (!p.WaitForExit(waitMs)) { try { p.Kill(); } catch { } return int.MinValue; }
-                    stderr = errTask.Result;
-                    return p.ExitCode;
-                }
-                finally { lock (liveCurl) liveCurl.Remove(p); }
-            }
+            var r = Proc.Run(CurlExe(), args, waitMs, log: false,
+                started: p => { lock (liveCurl) liveCurl.Add(p); },
+                finished: p => { lock (liveCurl) liveCurl.Remove(p); });
+            if (r.Code == Proc.NotStarted && r.Out.Length == 0) throw new Exception("curl не запустился");
+            stdout = r.Out; stderr = r.Err;
+            return r.Code;
         }
 
         // одна проверка = один запуск curl; возвращает метку вида "TLS1.2:OK" и текст ошибки
