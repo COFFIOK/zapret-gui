@@ -89,9 +89,11 @@ namespace ZapretCS
                 {
                     string name = p.ProcessName;
                     if (name.StartsWith("warp-", StringComparison.OrdinalIgnoreCase)) continue;
-                    bool ui = name.IndexOf("Cloudflare", StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (!ui) { string path = null; try { path = p.MainModule.FileName; } catch { } ui = path != null && path.StartsWith(Dir, StringComparison.OrdinalIgnoreCase); }
-                    if (ui) p.Kill();
+                    // только окно самого WARP: по известному имени и только из папки WARP
+                    // (не трогаем cloudflared и другие программы Cloudflare)
+                    if (name.IndexOf("Cloudflare", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    string path = null; try { path = p.MainModule.FileName; } catch { }
+                    if (path != null && path.StartsWith(Dir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) p.Kill();
                 }
                 catch (Exception ex) { Log.Write("warp ui: " + ex.Message); }
                 finally { p.Dispose(); }

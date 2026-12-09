@@ -344,7 +344,7 @@ namespace ZapretCS
                 bool svc; ZapretCore.Stop(out svc);
                 File.WriteAllText(UpdFlag, "zapret:" + tag, new UTF8Encoding(false));
                 string old = ZapretCore.Root;
-                if (!string.Equals(old, newPath, StringComparison.OrdinalIgnoreCase) && string.Equals(System.IO.Path.GetDirectoryName(old), System.IO.Path.GetDirectoryName(newPath), StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(old, newPath, StringComparison.OrdinalIgnoreCase) && ZapretCore.HasExe(old) && string.Equals(System.IO.Path.GetDirectoryName(old), System.IO.Path.GetDirectoryName(newPath), StringComparison.OrdinalIgnoreCase))
                     Process.Start(new ProcessStartInfo("cmd.exe", "/c timeout /t 4 /nobreak >nul & rmdir /s /q \"" + old + "\"") { CreateNoWindow = true, UseShellExecute = false });
                 After(700, RestartApp);
             });

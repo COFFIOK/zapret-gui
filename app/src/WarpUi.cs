@@ -118,7 +118,8 @@ namespace ZapretCS
         // обход включился — WARP включается, если пользователь его не выключал; обход выключился — служба WARP останавливается
         void WarpOnZapret(string mode)
         {
-            if (!Warp.Installed) return;
+            // WARP, поставленный человеком отдельно (без тумблера в Zapret), не трогаем
+            if (!Warp.Installed || !S.Warp) return;
             if (mode == "on") { if (S.Warp && !S.WarpOff && warpSt != "on" && !warpBusy) WarpApply(true, false); else UpdateWarpBadge(); }
             else if (mode == "off" && !warpBusy && (warpSt == "on" || Warp.Running)) WarpApply(false, false);
         }

@@ -770,8 +770,17 @@ Unregister-ScheduledTask -TaskName 'ZapretGUI Autostart' -Confirm:$false
 foreach ($tn in 'ZapretCS GUI', 'ZapretCS Autostart', 'ZapretCS Dev') { Unregister-ScheduledTask -TaskName $tn -Confirm:$false }
 foreach ($l in @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Zapret.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Zapret.lnk'))) { Remove-Item -LiteralPath $l -Force }
 Remove-Item -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ZapretGUI' -Recurse -Force
+# папку целиком удаляем, только если это точно папка Zapret (не корень диска, не папка пользователя или системы)
+$wipe = $dir.TrimEnd('\')
+$special = @([Environment]::GetFolderPath('UserProfile'), [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('MyDocuments'),
+    [Environment]::GetFolderPath('ProgramFiles'), [Environment]::GetFolderPath('ProgramFilesX86'), [Environment]::GetFolderPath('Windows'),
+    [Environment]::GetFolderPath('LocalApplicationData'), [Environment]::GetFolderPath('ApplicationData'), $env:OneDrive, $env:PUBLIC, $env:ProgramData,
+    (Join-Path $env:USERPROFILE 'Downloads')) | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') }
+$unsafe = ($wipe.Length -le ([IO.Path]::GetPathRoot($wipe).TrimEnd('\')).Length) -or -not (Test-Path -LiteralPath (Join-Path $wipe 'app\Zapret.exe'))
+foreach ($sp in $special) { if ($sp -ieq $wipe -or $sp.StartsWith($wipe + '\', [StringComparison]::OrdinalIgnoreCase)) { $unsafe = $true } }
+if ($unsafe) { $wipe = Join-Path $wipe 'app' }
 [void](ZBox 'Удаление Zapret' 'Zapret удалён.' 'Понятно' $null)
-Start-Process cmd.exe -ArgumentList "/c timeout /t 2 /nobreak >nul & rmdir /s /q `"$dir`"" -WindowStyle Hidden
+Start-Process cmd.exe -ArgumentList "/c timeout /t 2 /nobreak >nul & rmdir /s /q `"$wipe`"" -WindowStyle Hidden
 '@
     [IO.File]::WriteAllText((Join-Path $app 'uninstall.ps1'), $un, (New-Object System.Text.UTF8Encoding($true)))
     $unCmd = "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -Command `"Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \`"%~dp0uninstall.ps1\`"'`"`r`n"
@@ -968,6 +977,12 @@ function Begin-Install {
         [void](Show-ZBox 'Другая папка' 'В пути есть русские буквы — zapret с такими путями работает плохо. Выбери папку с латинскими буквами, например C:\Zapret.' -warn)
         return
     }
+    # корень диска или чужая непустая папка (например, «Документы») — ставим в подпапку Zapret,
+    # чтобы удаление Zapret никогда не задело чужие файлы
+    $isRoot = $d.Length -le 3
+    $foreign = (Test-Path -LiteralPath $d) -and @(Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue).Count -gt 0 -and
+        -not (Test-Path -LiteralPath (Join-Path $d 'app\Zapret.exe')) -and $d -ne $Existing
+    if ($isRoot -or $foreign) { $d = Join-Path $d 'Zapret'; $ui.DirBox.Text = $d }
     $script:dest = $d
     $script:failed = $false
     $src = $ui.SrcBox.SelectedItem.Tag
