@@ -116,6 +116,36 @@ namespace ZapretCS
         }
         public static void Disconnect() { if (Installed) Run("disconnect"); }
 
+        // другой VPN, который сейчас подключён (название для сообщения) или null.
+        // По сетевым адаптерам: подключённый адаптер VPN-программы. Сети для игр (EasyTier из «Игровой сети», Hamachi,
+        // ZeroTier, Radmin, Tailscale) не считаем — они не уводят весь интернет и WARP не мешают
+        static readonly Regex VpnRx = new Regex(@"TAP-Windows|TAP-ProtonVPN|\btap0|outline|wireguard|wintun|openvpn|amnezia|nordlynx|nordvpn|proton|mullvad|expressvpn|surfshark|windscribe|hotspot shield|anyconnect|fortinet|forticlient|pangp|globalprotect|softether|kaspersky|adguard vpn|hiddify|v2ray|sing-tun|happ|clash|mihomo|tun2socks|\btun\d", RegexOptions.IgnoreCase);
+        static readonly Regex LanRx = new Regex(@"cloudflare|warp|zapretlan|easytier|hamachi|zerotier|radmin|tailscale|hyper-v|virtualbox|vmware|loopback|teredo|isatap|6to4|bluetooth", RegexOptions.IgnoreCase);
+        public static string OtherVpn()
+        {
+            try
+            {
+                foreach (var n in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (n.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                    string id = n.Name + " " + n.Description;
+                    if (LanRx.IsMatch(id)) continue;
+                    if (n.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Ppp || VpnRx.IsMatch(id))
+                        return VpnName(n.Name, n.Description);
+                }
+            }
+            catch (Exception ex) { Log.Write("vpn check: " + ex.Message); }
+            return null;
+        }
+        // понятное имя: «Outline», «WireGuard»… — по известным словам, иначе имя адаптера
+        static string VpnName(string name, string desc)
+        {
+            string id = name + " " + desc;
+            foreach (var k in new[] { "Outline", "Amnezia", "WireGuard", "OpenVPN", "NordVPN", "NordLynx", "Proton", "Mullvad", "ExpressVPN", "Surfshark", "Windscribe", "Hiddify", "v2rayN", "Happ", "Clash", "Kaspersky", "AdGuard VPN", "AnyConnect", "FortiClient", "GlobalProtect", "SoftEther" })
+                if (id.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0) return k == "NordLynx" ? "NordVPN" : k;
+            return name;
+        }
+
         // выключение Windows или выход из Zapret: быстро отключаем WARP, чтобы он не оставил
         // свои настройки сети (DNS, маршруты) — иначе после включения ПК интернет не работает, пока не запустится WARP
         // true — WARP отключился (или и не работал)

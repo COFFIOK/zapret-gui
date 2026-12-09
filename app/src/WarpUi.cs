@@ -88,6 +88,19 @@ namespace ZapretCS
         {
             if (!Warp.Installed) return;
             if (on && (State != "on" || testing || !S.Warp)) on = false;
+            // уже работает другой VPN: два VPN сразу мешают друг другу
+            string vpn = on ? Warp.OtherVpn() : null;
+            if (vpn != null)
+            {
+                string msg = Translate.T("Сейчас работает VPN") + " «" + vpn + "». " + Translate.T("Вместе с WARP он может мешать — лучше сначала выключи его.");
+                if (!userClick)
+                {
+                    Toast(Translate.T("WARP не включён: работает VPN") + " «" + vpn + "»", true);
+                    warpSt = "off"; UpdateWarpBadge();
+                    return;
+                }
+                if (!Ask("Работает другой VPN", msg, "Всё равно включить", "Отмена", true)) { S.WarpOff = true; S.Save(); return; }
+            }
             warpBusy = true; warpSt = "busy"; UpdateWarpBadge();
             bool ok = false;
             Background(() =>

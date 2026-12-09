@@ -1,4 +1,9 @@
 {
+  "Сейчас работает VPN": "A VPN is running now:",
+  "Вместе с WARP он может мешать — лучше сначала выключи его.": "It may conflict with WARP — better turn it off first.",
+  "WARP не включён: работает VPN": "WARP is off: a VPN is running —",
+  "Работает другой VPN": "Another VPN is running",
+  "Всё равно включить": "Turn on anyway",
   "Исправления ошибок": "Bug fixes",
   "Окна в стиле Zapret": "Dialogs in the Zapret style",
   "WARP подключается надёжнее": "WARP connects more reliably",
