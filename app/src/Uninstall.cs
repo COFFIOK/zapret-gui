@@ -39,7 +39,7 @@ namespace ZapretCS
 
         // папку целиком удаляем, только если это точно папка Zapret: не корень диска, не папка пользователя или системы,
         // и в ней лежит app\Zapret.exe. Иначе (Zapret поставили, например, прямо в «Документы») — только папку app
-        static bool SafeToWipe(string dir)
+        internal static bool SafeToWipe(string dir)
         {
             try
             {

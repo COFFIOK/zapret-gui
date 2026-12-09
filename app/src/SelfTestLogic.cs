@@ -112,6 +112,20 @@ namespace ZapretCS
             var n = Proc.Run(@"C:\нет\такой\программы.exe", "", 2000, log: false);
             Check(n.Code == Proc.NotStarted, "несуществующая программа должна давать «не запустилась»");
 
+            // удаление Zapret: стирать целиком можно только настоящую папку Zapret
+            Check(!MainUi.SafeToWipe(Path.GetPathRoot(Environment.SystemDirectory)), "удаление не должно стирать корень диска");
+            Check(!MainUi.SafeToWipe(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), "удаление не должно стирать папку пользователя");
+            Check(!MainUi.SafeToWipe(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)), "удаление не должно стирать «Документы»");
+            string zh = Path.Combine(Path.GetTempPath(), "zapret-home-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(zh, "app"));
+                Check(!MainUi.SafeToWipe(zh), "папку без Zapret.exe удаление не должно стирать целиком");
+                File.WriteAllText(Path.Combine(zh, "app", "Zapret.exe"), "");
+                Check(MainUi.SafeToWipe(zh), "настоящую папку Zapret удаление должно стирать целиком");
+            }
+            finally { try { Directory.Delete(zh, true); } catch { } }
+
             string f = Path.Combine(Path.GetTempPath(), "zapret-cfg-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".json");
             try
             {
