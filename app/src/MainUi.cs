@@ -50,8 +50,8 @@ namespace ZapretCS
             InHome = string.Equals(System.IO.Path.GetFileName(GuiDir), "app", StringComparison.OrdinalIgnoreCase);
             HomeDir = InHome ? System.IO.Path.GetDirectoryName(GuiDir) : System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "Zapret");
             S = new Settings(System.IO.Path.Combine(GuiDir, "gui-settings.json"));
-            Theme.Init(S.Str("theme", "dark"), S.Str("accent", "#3DDC97"));
-            Anim.Eco = S.Bool("eco");
+            Theme.Init((S.Theme ?? "dark"), (S.Accent ?? "#3DDC97"));
+            Anim.Eco = S.Eco;
         }
 
         // ---- доступ к элементам разметки по имени ----
@@ -247,7 +247,7 @@ namespace ZapretCS
                 Mon.Start();
                 timer.Start();
                 if (Program.AutoStart && State == "off") StartZapret();
-                if (S.Bool("autoStartOnce")) { S.Set("autoStartOnce", false); S.Save(); if (State == "off") StartZapret(); }
+                if (S.AutoStartOnce) { S.AutoStartOnce = false; S.Save(); if (State == "off") StartZapret(); }
                 if (!Program.Tray) After(450, () => Safe(ShowUpdatedIfNeeded));
                 if (Program.InstallZapret != null) { string want = Program.InstallZapret; Program.InstallZapret = null; After(900, () => Safe(() => StartZapretUpdate(want, true))); }
                 if (folderCount > 1 && !File.Exists(UpdFlag)) Toast("Использую " + System.IO.Path.GetFileName(ZapretCore.Root) + ". Найдено папок zapret: " + folderCount + ".");
@@ -296,7 +296,7 @@ namespace ZapretCS
         {
             Tb("TitleVer").Text = "v" + AppVersion + (WinTasks.IsTestBuild ? "  ·  тест" : "");
             RefreshStrategyBox();
-            string ca = S.Str("closeAction", "ask");
+            string ca = (S.CloseAction ?? "ask");
             SelectByTag(E<ComboBox>("CloseBox"), ca);
             loading = false;
         }
@@ -313,7 +313,7 @@ namespace ZapretCS
             Btn("MinBtn").Click += (s, e) => Win.WindowState = WindowState.Minimized;
             Btn("CloseBtn").Click += (s, e) => Safe(() =>
             {
-                switch (S.Str("closeAction", "ask")) { case "tray": HideToTray(); break; case "exit": ExitApp(); break; default: OpenOverlay("Close"); break; }
+                switch ((S.CloseAction ?? "ask")) { case "tray": HideToTray(); break; case "exit": ExitApp(); break; default: OpenOverlay("Close"); break; }
             });
             Btn("CloseAskX").Click += (s, e) => CloseOverlay("Close");
             El("CloseDim").MouseLeftButtonUp += (s, e) => CloseOverlay("Close");
@@ -338,13 +338,13 @@ namespace ZapretCS
                 if (loading) return;
                 var it = E<ComboBox>("StrategyBox").SelectedItem as ComboBoxItem;
                 if (it == null) return;
-                S.Set("strategy", StratName(it));
-                if (!fbSwitching) { S.Set("fallbackMain", (string)it.Tag); fbGaveUp = false; }    // выбрал сам — это основная
+                S.Strategy = StratName(it);
+                if (!fbSwitching) { S.FallbackMain = (string)it.Tag; fbGaveUp = false; }    // выбрал сам — это основная
                 S.Save();
                 if (State == "on" && ZapretCore.ServiceState() != "Running") { HideApply(); RestartZapret(); }
             });
             var cb = E<ComboBox>("CloseBox");
-            if (cb != null) cb.SelectionChanged += (s, e) => { if (loading || cb.SelectedItem == null) return; S.Set("closeAction", (string)((ComboBoxItem)cb.SelectedItem).Tag); S.Save(); };
+            if (cb != null) cb.SelectionChanged += (s, e) => { if (loading || cb.SelectedItem == null) return; S.CloseAction = (string)((ComboBoxItem)cb.SelectedItem).Tag; S.Save(); };
 
         }
 
@@ -399,7 +399,7 @@ namespace ZapretCS
 
         void SetCloseAction(string a)
         {
-            S.Set("closeAction", a); S.Save();
+            S.CloseAction = a; S.Save();
             loading = true; SelectByTag(E<ComboBox>("CloseBox"), a); loading = false;
         }
         void ExitApp()
@@ -431,7 +431,7 @@ namespace ZapretCS
                 string name; bool r = ZapretCore.RunningInfo(out name);
                 if (State == "starting" && r)
                 {
-                    string n = name ?? S.Str("strategy", "general");
+                    string n = name ?? (S.Strategy ?? "general");
                     SetVisual("on", "Стратегия: " + n);
                     Toast("zapret включён · " + n);
                 }
@@ -450,7 +450,7 @@ namespace ZapretCS
             Mon.Fast = false;
             if (System.Threading.Interlocked.Read(ref Mon.At) <= visAt) return;   // ждём свежие данные от монитора
             if (Mon.Svc == "Running") SetVisual("on", "Работает как служба" + (Mon.SvcName != null ? " · " + Mon.SvcName : ""));
-            else if (Mon.Winws) SetVisual("on", "Стратегия: " + (Mon.WinwsName ?? S.Str("strategy", "general")));
+            else if (Mon.Winws) SetVisual("on", "Стратегия: " + (Mon.WinwsName ?? (S.Strategy ?? "general")));
             else SetVisual("off", null);
         }
 
@@ -461,7 +461,7 @@ namespace ZapretCS
             SetVisual("starting", StratName(it));
             fbWant = true;
             deadline = DateTime.Now.AddSeconds(12);
-            ZapretCore.Start((string)it.Tag, S.Bool("showWindow"), out hiddenStart);
+            ZapretCore.Start((string)it.Tag, S.ShowWindow, out hiddenStart);
         }
         public void StopZapret(bool quiet = false)
         {
@@ -494,7 +494,7 @@ namespace ZapretCS
             {
                 visAt = DateTime.UtcNow.Ticks; Mon.Wake();
                 if (mode == "on" || mode == "off") WarpOnZapret(mode);
-                if (mode == "on") CountVersion();   // без обхода сервер мог не ответить — повторяем, когда обход заработал
+                if (mode == "on") Net.Kick();   // без обхода сервер мог не ответить — отложенные отправки пробуем сразу
                 UpdateTrayIcon();
                 if (trayMenu != null && trayMenu.IsOpen) UpdateTrayMenu(false);
             }

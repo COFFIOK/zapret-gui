@@ -72,7 +72,7 @@ namespace ZapretCS
                 string link = TgLink();
                 if (link == null) { Toast("Сначала включи Telegram-прокси", true); return; }
                 Anim.Stop(Btn("TgConnect"), Anim.OP); Btn("TgConnect").Opacity = 1;
-                S.Set("tgConnected", true); S.Save();
+                S.TgConnected = true; S.Save();
                 try { Process.Start(link); }
                 catch { Clipboard.SetText(link); Toast("Telegram не открылся. Ссылка скопирована — отправь её себе в «Избранное» и нажми.", true); return; }
                 Toast("Открываю Telegram — нажми там «Подключить прокси».");
@@ -87,7 +87,7 @@ namespace ZapretCS
 
             // при запуске: прокси уже работает — показываем; был включён — включаем
             if (Process.GetProcessesByName("TgWsProxy_windows").Length > 0) { TgToggle.IsChecked = true; SetTgVisual("on", "Работает · 127.0.0.1:" + TgPort()); }
-            else if (S.Bool("tgEnabled") && File.Exists(TgExe)) { TgToggle.IsChecked = true; StartTg(); }
+            else if (S.TgEnabled && File.Exists(TgExe)) { TgToggle.IsChecked = true; StartTg(); }
             else SetTgVisual("off", "Выключен · нажми на самолётик");
             tgTimer.Start();
         }
@@ -140,9 +140,9 @@ namespace ZapretCS
             if (!File.Exists(TgExe)) { StartTgDownload(); return; }
             EnsureTgConfig();
             if (Process.GetProcessesByName("TgWsProxy_windows").Length == 0) StartTgProcess();
-            S.Set("tgEnabled", true); S.Save();
+            S.TgEnabled = true; S.Save();
             SetTgVisual("on", "Работает · 127.0.0.1:" + TgPort());
-            if (!S.Bool("tgConnected"))
+            if (!S.TgConnected)
             {
                 Toast("Telegram-прокси запущен. Нажми «Подключить», чтобы настроить Telegram Desktop.");
                 Anim.D(Btn("TgConnect"), Anim.OP, 0.4, 500, 1, forever: true, autoReverse: true, low: true);
@@ -153,7 +153,7 @@ namespace ZapretCS
         {
             qrReady = false;
             KillTg();
-            S.Set("tgEnabled", false); S.Save();
+            S.TgEnabled = false; S.Save();
             SetTgVisual("off", "Выключен · нажми на самолётик");
             UpdateTrayMenu(false);
         }
@@ -219,7 +219,7 @@ namespace ZapretCS
                     Anim.Stop(connect, Anim.OP); Anim.D(connect, Anim.OP, 0, 250);
                     After(260, () => { if (tgIsConnected) connect.Visibility = Visibility.Collapsed; });
                 }
-                if (!S.Bool("tgConnected")) { S.Set("tgConnected", true); S.Save(); }
+                if (!S.TgConnected) { S.TgConnected = true; S.Save(); }
             }
             else
             {
@@ -307,7 +307,7 @@ namespace ZapretCS
             OpenOverlay("Qr");
             if (qrReady && qrLink != null) return;   // код уже готов
             E<System.Windows.Shapes.Path>("QrPath").Data = null; El("QrWait").Visibility = Visibility.Visible; Tb("QrAddr").Text = "";
-            bool needLan = !S.Bool("tgLanReady");
+            bool needLan = !S.TgLanReady;
             string cfgPath = TgCfg, exe = TgExe;
             // всё тяжёлое (адрес в сети, брандмауэр, построение кода) — в фоне, чтобы анимация не тормозила
             new Thread(() =>
@@ -340,7 +340,7 @@ namespace ZapretCS
                 Win.Dispatcher.BeginInvoke(new Action(() => Safe(() =>
                 {
                     if (err != null) { Tb("QrWait").Text = Translate.T(err); Toast(err, true); return; }
-                    if (needLan) { S.Set("tgLanReady", true); S.Save(); }
+                    if (needLan) { S.TgLanReady = true; S.Save(); }
                     qrLink = link; Tb("QrAddr").Text = addr;
                     DrawQr(matrix); qrReady = true;
                 })));
@@ -348,7 +348,7 @@ namespace ZapretCS
         }
         static void RunHidden(string exe, string args)
         {
-            try { using (var p = Process.Start(new ProcessStartInfo(exe, args) { CreateNoWindow = true, UseShellExecute = false })) p.WaitForExit(8000); } catch (Exception logEx) { Log.Err("tg run", logEx); }
+            Proc.Run(exe, args, 8000);
         }
         static string LanIp()
         {

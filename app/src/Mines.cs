@@ -43,7 +43,7 @@ namespace ZapretCS
             new[] { "noflag", "Без флажков", "Средний или сложный без единого флажка", "#E6E8EE", "M3,0h2v9h-2z M5,0h5v2h-1v2h-4z M0,9h8v1h-8z" },
             new[] { "boom50", "Подрывник", "Подорвись 50 раз", "#8A90A0", "M4,0h2v2h-2z M2,2h6v6h-6z M0,4h2v2h-2z M8,4h2v2h-2z M4,8h2v2h-2z" },
         };
-        HashSet<string> MinesHave() { return new HashSet<string>((S.Str("minesBadges", "") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)); }
+        HashSet<string> MinesHave() { return new HashSet<string>(((S.MinesBadges ?? "") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)); }
 
         // выдаёт значки, которых ещё нет: показывает уведомление и звук; возвращает true, если что-то новое
         bool MinesAward(params string[] ids)
@@ -51,7 +51,7 @@ namespace ZapretCS
             var have = MinesHave(); var got = new List<string>();
             foreach (var id in ids) if (have.Add(id)) got.Add(id);
             if (got.Count == 0) return false;
-            S.Set("minesBadges", string.Join(",", have)); S.Save();
+            S.MinesBadges = string.Join(",", have); S.Save();
             After(650, () => MinesSound.Badge());
             foreach (var id in got)
             {
@@ -93,7 +93,7 @@ namespace ZapretCS
         void WireMines()
         {
             Btn("MinesBtn").Click += (s, e) => Safe(OpenMines);
-            MinesSound.On = S.Raw("minesSound") == null || S.Bool("minesSound");   // звук включён, пока его не выключили
+            MinesSound.On = S.Raw("minesSound") == null || S.MinesSound;   // звук включён, пока его не выключили
             mTick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             mTick.Tick += (s, e) =>
             {
@@ -116,7 +116,7 @@ namespace ZapretCS
                 E<ToggleButton>("MinesLvl" + i).Click += (s, e) => Safe(() =>
                 {
                     if (mBusy) { E<ToggleButton>("MinesLvl" + lv).IsChecked = lv == mLvl; return; }
-                    S.Set("minesLvl", lv); S.Save(); NewMines(lv); if (!mShowPts) LoadMinesTop();
+                    S.MinesLvl = lv; S.Save(); NewMines(lv); if (!mShowPts) LoadMinesTop();
                 });
             }
             // таблица лидеров сбоку: на сложном уровне по умолчанию скрыта — полю нужна вся ширина
@@ -124,26 +124,26 @@ namespace ZapretCS
             E<CheckBox>("MinesSoundBtn").Click += (s, e) => Safe(() =>
             {
                 MinesSound.On = E<CheckBox>("MinesSoundBtn").IsChecked == true;
-                S.Set("minesSound", MinesSound.On); S.Save();
+                S.MinesSound = MinesSound.On; S.Save();
                 MinesSound.Click();
             });
             E<ToggleButton>("MinesTabPts").Click += (s, e) => Safe(() => { mShowPts = true; LoadMinesTop(); });
             E<ToggleButton>("MinesTabTime").Click += (s, e) => Safe(() => { mShowPts = false; LoadMinesTop(); });
             var nick = E<TextBox>("MinesNick");
-            nick.LostFocus += (s, e) => Safe(() => { S.Set("minesNick", nick.Text.Trim()); S.Save(); });
+            nick.LostFocus += (s, e) => Safe(() => { S.MinesNick = nick.Text.Trim(); S.Save(); });
             Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && Shown("MinesOverlay") && !mBusy && !(Keyboard.FocusedElement is TextBox)) CloseMines(); };
         }
 
         void OpenMines()
         {
-            string nick = S.Str("minesNick", "");
-            if (nick.Length < 2) nick = S.Str("chatNick", "");
-            if (nick.Length < 2) nick = S.Str("lanNick", "");
+            string nick = (S.MinesNick ?? "");
+            if (nick.Length < 2) nick = (S.ChatNick ?? "");
+            if (nick.Length < 2) nick = (S.LanNick ?? "");
             E<TextBox>("MinesNick").Text = nick;
             E<CheckBox>("MinesSoundBtn").IsChecked = MinesSound.On;
             MinesBadgesPaint();
             OpenOverlay("Mines");
-            if (mg == null) NewMines(Math.Max(0, Math.Min(2, S.Int("minesLvl", 0))));
+            if (mg == null) NewMines(Math.Max(0, Math.Min(2, S.MinesLvl)));
             else if (mg.Started && !mg.Over) mWatch.Start();
             mTick.Start();
             MinesMyBest();
@@ -155,7 +155,7 @@ namespace ZapretCS
             if (mBusy) return;
             mWatch.Stop();   // пауза, пока сапёр закрыт
             mTick.Stop();
-            S.Set("minesNick", E<TextBox>("MinesNick").Text.Trim()); S.Save();
+            S.MinesNick = E<TextBox>("MinesNick").Text.Trim(); S.Save();
             CloseOverlay("Mines");
         }
 
@@ -255,7 +255,7 @@ namespace ZapretCS
         {
             mBusy = true;
             MinesSound.Bomb();   // писк, пока мина мигает, и взрыв, когда окно разлетается
-            S.Set("minesStreak", 0); int losses = S.Int("minesLosses", 0) + 1; S.Set("minesLosses", losses); S.Save();
+            S.MinesStreak = 0; int losses = S.MinesLosses + 1; S.MinesLosses = losses; S.Save();
             if (losses >= 50 && MinesAward("boom50")) SendMinesBadges();
             var boom = Tb("MinesBoom");
             boom.Text = Translate.T("МИНА!");
@@ -437,10 +437,10 @@ namespace ZapretCS
             int pts = MinesGame.Points(mLvl, ms);
             MinesSound.Win();
             // статистика и значки
-            int wins = S.Int("minesWins", 0) + 1, streak = S.Int("minesStreak", 0) + 1;
-            string lv = S.Str("minesWonLvls", "") ?? "";
+            int wins = S.MinesWins + 1, streak = S.MinesStreak + 1;
+            string lv = (S.MinesWonLvls ?? "") ?? "";
             if (!lv.Contains(mLvl.ToString())) lv += mLvl;
-            S.Set("minesWins", wins); S.Set("minesStreak", streak); S.Set("minesWonLvls", lv); S.Save();
+            S.MinesWins = wins; S.MinesStreak = streak; S.MinesWonLvls = lv; S.Save();
             var earn = new List<string> { "first" };
             if (mLvl == 0 && ms < 10000) earn.Add("easy10");
             if (mLvl == 1 && ms < 60000) earn.Add("mid60");
@@ -473,13 +473,20 @@ namespace ZapretCS
         void SendMinesScore(int lvl, long ms)
         {
             string nick = E<TextBox>("MinesNick").Text.Trim();
-            S.Set("minesNick", nick); S.Save();
+            S.MinesNick = nick; S.Save();
             if (nick.Length < 2) { Toast("Впиши ник справа — тогда время попадёт в таблицу лидеров"); return; }
             var body = new Dictionary<string, object> { { "id", InstallId() }, { "nick", nick }, { "level", MinesIds[lvl] }, { "ms", ms }, { "badges", MinesHave().ToArray() } };
             Dictionary<string, object> res = null;
             Background(() => res = ChatPost("/mines/score", body), err =>
             {
-                if (err != null || res == null) { Log.Write("mines score: " + (err != null ? err.Message : "пустой ответ")); Toast("Не удалось отправить результат в таблицу лидеров", true); return; }
+                if (err != null || res == null)
+                {
+                    Log.Write("mines score: " + (err != null ? err.Message : "пустой ответ"));
+                    // нет связи — результат отправится сам, когда сервер ответит
+                    Net.Retry("mines score " + MinesIds[lvl] + " " + ms, () => Gone(() => ChatPost("/mines/score", body)), tries: 30);
+                    Toast("Нет связи с сервером — результат отправится позже", true);
+                    return;
+                }
                 object rank;
                 if (res.TryGetValue("rank", out rank) && lvl == mLvl && mg != null && mg.Won) Tb("MinesEndSub").Text += " · " + Translate.T("место") + " " + rank;
                 LoadMinesTop();
@@ -490,7 +497,14 @@ namespace ZapretCS
         void SendMinesBadges()
         {
             var body = new Dictionary<string, object> { { "id", InstallId() }, { "badges", MinesHave().ToArray() } };
-            Background(() => ChatPost("/mines/badges", body), err => { });
+            Net.Retry("mines badges", () => Gone(() => ChatPost("/mines/badges", body)), tries: 30);
+        }
+
+        // отправлено, или сервер окончательно отказал (4xx, кроме «слишком часто») — повторять незачем
+        static bool Gone(Func<object> send)
+        {
+            try { return send() != null; }
+            catch (HttpError h) when (h.Status < 500 && h.Status != 429) { Log.Write($"mines send: HTTP {h.Status}"); return true; }
         }
 
         int mTopReq;

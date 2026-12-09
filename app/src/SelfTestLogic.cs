@@ -21,6 +21,7 @@ namespace ZapretCS
             try { LogicFolders(tmp); } catch (Exception ex) { Problem("логика", "папки и стратегии: " + ex); }
             finally { try { Directory.Delete(tmp, true); } catch { } }
             try { LogicMines(); } catch (Exception ex) { Problem("логика", "сапёр: " + ex.Message); }
+            try { LogicInfra(); } catch (Exception ex) { Problem("логика", "запуск программ и настройки: " + ex.Message); }
             try
             {
                 Check(MainUi.VideoNodeName("82.109.157.34 => lga25s86 (82.109.157.0/24)") == "sn-ab5l6nrd", "видеосервер YouTube из нового ответа report_mapping");
@@ -99,6 +100,44 @@ namespace ZapretCS
             Check(!ZapretCore.IsV2 && ZapretCore.ExePath(z1).EndsWith("winws.exe"), "zapret 1.x должен запускаться через winws.exe");
             string a1 = ZapretCore.WinwsArgs(Path.Combine(z1, "general (ALT).bat"));
             Check(a1 != null && a1.Contains("--dpi-desync") && !a1.Contains("%") && a1.Contains(z1 + "\\bin\\"), "командная строка zapret 1.x разобралась неверно");
+        }
+
+        // запускатель программ и настройки с типами
+        void LogicInfra()
+        {
+            var r = Proc.Run("cmd.exe", "/c echo hello& exit 3", 10000);
+            Check(r.Code == 3 && r.Out.Contains("hello"), $"запуск программы: код {r.Code}, вывод «{r.Out}»");
+            var t = Proc.Run("cmd.exe", "/c ping -n 6 127.0.0.1 >nul", 800, log: false);
+            Check(t.TimedOut, "зависшая программа должна останавливаться по тайм-ауту");
+            var n = Proc.Run(@"C:\нет\такой\программы.exe", "", 2000, log: false);
+            Check(n.Code == Proc.NotStarted, "несуществующая программа должна давать «не запустилась»");
+
+            // удаление Zapret: стирать целиком можно только настоящую папку Zapret
+            Check(!MainUi.SafeToWipe(Path.GetPathRoot(Environment.SystemDirectory)), "удаление не должно стирать корень диска");
+            Check(!MainUi.SafeToWipe(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), "удаление не должно стирать папку пользователя");
+            Check(!MainUi.SafeToWipe(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)), "удаление не должно стирать «Документы»");
+            string zh = Path.Combine(Path.GetTempPath(), "zapret-home-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(zh, "app"));
+                Check(!MainUi.SafeToWipe(zh), "папку без Zapret.exe удаление не должно стирать целиком");
+                File.WriteAllText(Path.Combine(zh, "app", "Zapret.exe"), "");
+                Check(MainUi.SafeToWipe(zh), "настоящую папку Zapret удаление должно стирать целиком");
+            }
+            finally { try { Directory.Delete(zh, true); } catch { } }
+
+            string f = Path.Combine(Path.GetTempPath(), "zapret-cfg-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".json");
+            try
+            {
+                File.WriteAllText(f, "{\"fbNick\": \"Старый\", \"sitesCollapsed\": true, \"warp\": true, \"minesWins\": \"7\"}", System.Text.Encoding.UTF8);
+                var c = new Settings(f);
+                Check(c.ChatNick == "Старый" && !c.Has("fbNick"), "перенос ника чата из старого ключа");
+                Check(c.Raw("viewMode") != null && Convert.ToInt32(c.Raw("viewMode")) == 1 && !c.Has("sitesCollapsed"), "перенос свёрнутых сайтов в режим вида");
+                Check(c.Warp && c.MinesWins == 7 && c.Strategy == null && !c.Eco, "чтение настроек с типами");
+                c.Strategy = "general (ALT)"; c.Save();
+                Check(new Settings(f).Strategy == "general (ALT)", "сохранение настроек с типами");
+            }
+            finally { try { File.Delete(f); } catch { } }
         }
 
         void LogicMines()

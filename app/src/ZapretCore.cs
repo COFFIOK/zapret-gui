@@ -298,7 +298,7 @@ namespace ZapretCS
             if (args != null)
             {
                 PrepareUserLists();
-                try { Process.Start(new ProcessStartInfo("netsh.exe", "interface tcp set global timestamps=enabled") { CreateNoWindow = true, UseShellExecute = false }); } catch (Exception logEx) { Log.Err("tcp timestamps", logEx); }
+                Proc.Start("netsh.exe", "interface tcp set global timestamps=enabled");
                 var psi = new ProcessStartInfo(ExePath(Root), args)
                 { WorkingDirectory = Path.Combine(Root, "bin"), UseShellExecute = false, CreateNoWindow = true };
                 Process.Start(psi);

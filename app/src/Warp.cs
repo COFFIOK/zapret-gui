@@ -35,23 +35,9 @@ namespace ZapretCS
         {
             code = -1;
             if (!Installed) return "";
-            var psi = new ProcessStartInfo(Cli, "--accept-tos " + args)
-            {
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
-            };
-            var sb = new StringBuilder();
-            using (var p = new Process { StartInfo = psi })
-            {
-                DataReceivedEventHandler h = (s, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
-                p.OutputDataReceived += h; p.ErrorDataReceived += h;
-                p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
-                if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } return "timeout"; }
-                p.WaitForExit();
-                code = p.ExitCode;
-                lock (sb) return sb.ToString().Trim();
-            }
+            var r = Proc.Run(Cli, "--accept-tos " + args, timeoutMs, encoding: Encoding.UTF8);
+            code = r.Code;
+            return r.TimedOut ? "timeout" : r.All;
         }
         public static string Run(string args) { int c; return Run(args, 15000, out c); }
 
@@ -103,9 +89,11 @@ namespace ZapretCS
                 {
                     string name = p.ProcessName;
                     if (name.StartsWith("warp-", StringComparison.OrdinalIgnoreCase)) continue;
-                    bool ui = name.IndexOf("Cloudflare", StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (!ui) { string path = null; try { path = p.MainModule.FileName; } catch { } ui = path != null && path.StartsWith(Dir, StringComparison.OrdinalIgnoreCase); }
-                    if (ui) p.Kill();
+                    // только окно самого WARP: по известному имени и только из папки WARP
+                    // (не трогаем cloudflared и другие программы Cloudflare)
+                    if (name.IndexOf("Cloudflare", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    string path = null; try { path = p.MainModule.FileName; } catch { }
+                    if (path != null && path.StartsWith(Dir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) p.Kill();
                 }
                 catch (Exception ex) { Log.Write("warp ui: " + ex.Message); }
                 finally { p.Dispose(); }
@@ -152,8 +140,7 @@ namespace ZapretCS
         {
             if (svcName == null) using (Svc()) { }
             if (svcName == null) return;
-            var p = Process.Start(new ProcessStartInfo("sc.exe", "config \"" + svcName + "\" start= demand") { UseShellExecute = false, CreateNoWindow = true });
-            p.WaitForExit(10000);
+            Proc.Run("sc.exe", $"config \"{svcName}\" start= demand", 10000);
         }
         // включить: служба → регистрация и режим → подключение; true — подключился
         public static bool TurnOn(Func<bool> cancel)
@@ -229,9 +216,9 @@ namespace ZapretCS
                 }
             }
             if (!SignedByCloudflare(msi)) { try { File.Delete(msi); } catch { } throw new Exception("у установщика нет подписи Cloudflare"); }
-            var p = Process.Start(new ProcessStartInfo("msiexec.exe", "/i \"" + msi + "\" /qn /norestart") { UseShellExecute = false, CreateNoWindow = true });
-            if (!p.WaitForExit(10 * 60 * 1000)) throw new Exception("установка WARP не закончилась за 10 минут");
-            if (p.ExitCode != 0 && p.ExitCode != 3010) throw new Exception("установщик WARP завершился с кодом " + p.ExitCode);
+            var inst = Proc.Run("msiexec.exe", $"/i \"{msi}\" /qn /norestart", 10 * 60 * 1000);
+            if (inst.TimedOut) throw new Exception("установка WARP не закончилась за 10 минут");
+            if (inst.Code != 0 && inst.Code != 3010) throw new Exception($"установщик WARP завершился с кодом {inst.Code}");
             try { File.Delete(msi); } catch { }
             // служба WARP поднимается не сразу
             for (int i = 0; i < 30 && Status() == null; i++) Thread.Sleep(1000);

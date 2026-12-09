@@ -1,5 +1,6 @@
 // Zapret (C#) — удаление из настроек: полностью или с сохранением zapret от Flowseal на рабочем столе
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -34,6 +35,31 @@ namespace ZapretCS
             Btn("UninstCancel").Click += (s, e) => { if (!unBusy) CloseOverlay("Uninst"); };
             El("UninstDim").MouseLeftButtonUp += (s, e) => { if (!unBusy) CloseOverlay("Uninst"); };
             Btn("UninstGo").Click += (s, e) => Safe(StartUninstall);
+        }
+
+        // папку целиком удаляем, только если это точно папка Zapret: не корень диска, не папка пользователя или системы,
+        // и в ней лежит app\Zapret.exe. Иначе (Zapret поставили, например, прямо в «Документы») — только папку app
+        internal static bool SafeToWipe(string dir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(dir)) return false;
+                string full = System.IO.Path.GetFullPath(dir).TrimEnd('\\');
+                string root = System.IO.Path.GetPathRoot(full).TrimEnd('\\');
+                if (full.Length <= root.Length) return false;
+                var special = new List<string>();
+                foreach (Environment.SpecialFolder f in Enum.GetValues(typeof(Environment.SpecialFolder)))
+                    try { string p = Environment.GetFolderPath(f); if (!string.IsNullOrEmpty(p)) special.Add(p.TrimEnd('\\')); } catch { }
+                foreach (var v in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial", "USERPROFILE", "PUBLIC", "SystemRoot", "ProgramData" })
+                { string p = Environment.GetEnvironmentVariable(v); if (!string.IsNullOrEmpty(p)) special.Add(p.TrimEnd('\\')); }
+                string up = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                foreach (var n in new[] { "Downloads", "Desktop", "Documents", "Pictures", "Music", "Videos", "OneDrive" }) special.Add(System.IO.Path.Combine(up, n));
+                // сама папка или любая её родительская — особая папка: нельзя
+                foreach (var sp in special)
+                    if (string.Equals(full, sp, StringComparison.OrdinalIgnoreCase) || sp.StartsWith(full + "\\", StringComparison.OrdinalIgnoreCase)) return false;
+                return File.Exists(System.IO.Path.Combine(full, "app", "Zapret.exe")) || File.Exists(System.IO.Path.Combine(full, "app", "ZapretCS.exe"));
+            }
+            catch { return false; }
         }
 
         bool ZapretInsideHome
@@ -88,7 +114,7 @@ namespace ZapretCS
             El("UninstChoice").IsEnabled = false;
             Btn("UninstGo").IsEnabled = false; Btn("UninstCancel").IsEnabled = false;
             Btn("UninstGo").Content = Translate.T("Удаляю…");
-            string home = HomeDir, root = ZapretCore.Root, strategy = S.Str("strategy");
+            string home = HomeDir, root = ZapretCore.Root, strategy = S.Strategy;
             bool rootInside = ZapretInsideHome;
             try { StopTg(); } catch (Exception logEx) { Log.Err("uninstall tg", logEx); }
             try { LanEt.Stop(); LanEt.RemoveFirewall(); } catch (Exception logEx) { Log.Err("uninstall lan", logEx); }
@@ -138,8 +164,11 @@ namespace ZapretCS
                     Tb("UninstStatus").Text = Translate.T("Не получилось: " + err.Message);
                     return;
                 }
-                // саму папку (вместе с работающим Zapret.exe) удаляет cmd, когда приложение закроется
-                Process.Start(new ProcessStartInfo("cmd.exe", "/c timeout /t 3 /nobreak >nul & rmdir /s /q \"" + home + "\"") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = System.IO.Path.GetTempPath() });
+                // саму папку (вместе с работающим Zapret.exe) удаляет cmd, когда приложение закроется.
+                // Не папка Zapret (корень диска, «Документы» и т. п.) — удаляем только папку приложения
+                string wipe = InHome && SafeToWipe(home) ? home : GuiDir;
+                if (!InHome || !SafeToWipe(home)) Log.Write("uninstall: удаляю только " + wipe);
+                Process.Start(new ProcessStartInfo("cmd.exe", "/c timeout /t 3 /nobreak >nul & rmdir /s /q \"" + wipe.TrimEnd('\\') + "\"") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = System.IO.Path.GetTempPath() });
                 string msg = kept != null
                     ? "Zapret удалён. Zapret от Flowseal со всеми твоими сайтами остался здесь:\n" + kept + "\n\nЧтобы включить его, запусти нужный .bat (подсказка — в файле «Как запустить.txt»)."
                     : "Zapret полностью удалён.";

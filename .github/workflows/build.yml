@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Приложение (csc из .NET Framework)
+      - name: Приложение (C# 7.3, Roslyn)
         shell: cmd
         run: call app\build.cmd
 

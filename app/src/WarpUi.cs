@@ -15,7 +15,7 @@ namespace ZapretCS
         bool warpBusy;
         string warpSt;   // on — работает, off — служба остановлена, busy — включается/выключается
         readonly object warpLock = new object();
-        bool WarpFeature { get { return S.Bool("warp") && Warp.Installed; } }
+        bool WarpFeature { get { return S.Warp && Warp.Installed; } }
 
         void WireWarp()
         {
@@ -30,7 +30,7 @@ namespace ZapretCS
                 if (State != "on" || !WarpFeature || warpBusy) return;
                 e.Handled = true;
                 bool on = warpSt != "on";
-                S.Set("warpOff", !on); S.Save();
+                S.WarpOff = !on; S.Save();
                 WarpApply(on, true);
             });
             sub.MouseEnter += (s, e) => { if (State == "on" && WarpFeature) sub.Background = Theme.B("#2A2F3A"); };
@@ -45,7 +45,7 @@ namespace ZapretCS
             var tg = E<CheckBox>("WarpToggle");
             if (warpBusy) { tg.IsChecked = !on; return; }
             if (on && !Warp.Installed) { InstallWarp(tg); return; }
-            S.Set("warp", on); S.Save();
+            S.Warp = on; S.Save();
             if (on) Toast("WARP добавлен — кнопка под «Работает»");
             else { Toast("WARP убран"); WarpApply(false, false); }
             UpdateWarpBadge();
@@ -75,7 +75,7 @@ namespace ZapretCS
                     RefreshWarpStatus();
                     return;
                 }
-                S.Set("warp", true); S.Save();
+                S.Warp = true; S.Save();
                 warpSt = "off";
                 Toast("WARP добавлен — кнопка под «Работает»");
                 UpdateWarpBadge();
@@ -87,7 +87,7 @@ namespace ZapretCS
         void WarpApply(bool on, bool userClick)
         {
             if (!Warp.Installed) return;
-            if (on && (State != "on" || testing || !S.Bool("warp"))) on = false;
+            if (on && (State != "on" || testing || !S.Warp)) on = false;
             warpBusy = true; warpSt = "busy"; UpdateWarpBadge();
             bool ok = false;
             Background(() =>
@@ -118,8 +118,9 @@ namespace ZapretCS
         // обход включился — WARP включается, если пользователь его не выключал; обход выключился — служба WARP останавливается
         void WarpOnZapret(string mode)
         {
-            if (!Warp.Installed) return;
-            if (mode == "on") { if (S.Bool("warp") && !S.Bool("warpOff") && warpSt != "on" && !warpBusy) WarpApply(true, false); else UpdateWarpBadge(); }
+            // WARP, поставленный человеком отдельно (без тумблера в Zapret), не трогаем
+            if (!Warp.Installed || !S.Warp) return;
+            if (mode == "on") { if (S.Warp && !S.WarpOff && warpSt != "on" && !warpBusy) WarpApply(true, false); else UpdateWarpBadge(); }
             else if (mode == "off" && !warpBusy && (warpSt == "on" || Warp.Running)) WarpApply(false, false);
         }
 
@@ -157,7 +158,7 @@ namespace ZapretCS
                 if (warpBusy) return;
                 if (!run && warpSt == "on") { warpSt = "off"; UpdateWarpBadge(); }
                 if (run && warpSt == null) { warpSt = "on"; UpdateWarpBadge(); }
-                WarpText(!S.Bool("warp") ? "установлен" : run ? "● работает" : "выключен");
+                WarpText(!S.Warp ? "установлен" : run ? "● работает" : "выключен");
             });
         }
 

@@ -23,9 +23,7 @@ namespace ZapretCS
         public const string UpdateRepo = "COFFIOK/zapret-gui";
         // что нового в этой версии (показывается после обновления)
         static readonly string[] WhatsNew = {
-            "Окна в стиле Zapret",
-            "WARP подключается надёжнее",
-            "Новый значок на ярлыке"
+            "Исправления ошибок"
         };
         string UpdFlag { get { return System.IO.Path.Combine(GuiDir, "updated.flag"); } }
         bool updDoneShown;
@@ -340,11 +338,11 @@ namespace ZapretCS
                 Tb("AuSub").Text = Translate.T("Переношу твои сайты и настройки…"); Anim.D(A("AuFillS"), Anim.SX, 0.92, 400);
                 MigrateNow(ZapretCore.Root, newPath);
                 Tb("AuSub").Text = Translate.T("Перезапускаю на новой версии…"); Anim.D(A("AuFillS"), Anim.SX, 1, 500);
-                if (wasOn) S.Set("autoStartOnce", true);
+                if (wasOn) S.AutoStartOnce = true;
                 bool svc; ZapretCore.Stop(out svc);
                 File.WriteAllText(UpdFlag, "zapret:" + tag, new UTF8Encoding(false));
                 string old = ZapretCore.Root;
-                if (!string.Equals(old, newPath, StringComparison.OrdinalIgnoreCase) && string.Equals(System.IO.Path.GetDirectoryName(old), System.IO.Path.GetDirectoryName(newPath), StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(old, newPath, StringComparison.OrdinalIgnoreCase) && ZapretCore.HasExe(old) && string.Equals(System.IO.Path.GetDirectoryName(old), System.IO.Path.GetDirectoryName(newPath), StringComparison.OrdinalIgnoreCase))
                     Process.Start(new ProcessStartInfo("cmd.exe", "/c timeout /t 4 /nobreak >nul & rmdir /s /q \"" + old + "\"") { CreateNoWindow = true, UseShellExecute = false });
                 After(700, RestartApp);
             });

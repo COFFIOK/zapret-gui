@@ -46,7 +46,7 @@ namespace ZapretCS
             DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty, typeof(Border)).AddValueChanged(El("ApplyBar"), (s, e) => UpdateStrip());
             UpdateStrip();
 
-            int saved = SInt("viewMode", S.Bool("sitesCollapsed") ? 1 : 0);
+            int saved = SInt("viewMode", 0);
             modeBeforeCompact = SInt("modeBeforeCompact", 0);
             if (saved > 0 && saved <= 2) Win.Loaded += (s, e) => SetMode(saved, false);
         }
@@ -253,7 +253,7 @@ namespace ZapretCS
 
             ApplyLayout(mode);
             viewMode = mode;
-            S.Set("viewMode", mode); S.Set("modeBeforeCompact", modeBeforeCompact); S.Set("sitesCollapsed", mode == 1); S.Save();
+            S.Set("viewMode", mode); S.Set("modeBeforeCompact", modeBeforeCompact); S.Save();
             var ver = El("TitleVer");
 
             if (!anim)

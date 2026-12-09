@@ -24,7 +24,7 @@ namespace ZapretCS
 
         public static void Init(MainUi ui)
         {
-            En = ui.S.Str("lang", "ru") == "en";
+            En = (ui.S.Lang ?? "ru") == "en";
             if (!En) return;
             Load();
             ui.Win.Title = "Zapret";
