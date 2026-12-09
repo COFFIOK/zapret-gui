@@ -5,3 +5,5 @@ app/out/
 selftest/
 out/
 devtool/build-devtool.log
+app/roslyn/
+roslyn/

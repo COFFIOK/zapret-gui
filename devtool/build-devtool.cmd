@@ -4,11 +4,17 @@ rem Результат кладётся в корень папки: ..\ZapretDev
 cd /d "%~dp0"
 set FW=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319
 if not exist "%FW%\csc.exe" set FW=%WINDIR%\Microsoft.NET\Framework\v4.0.30319
+rem компилятор C# 7.3: roslyn.ps1 лежит рядом с compile.cmd (папка ZapretDev) или в app (репозиторий)
+set RS=..\roslyn.ps1
+if not exist "%RS%" set RS=..\app\roslyn.ps1
+set CSC=
+for /f "usebackq delims=" %%c in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%RS%"`) do set "CSC=%%c"
+if not defined CSC ( echo ERROR: C# 7.3 compiler not available & if not "%1"=="ci" pause & exit /b 1 )
 set FONT=..\ui\ZPixel.ttf
 if not exist "%FONT%" set FONT=..\app\ui\ZPixel.ttf
 rem свой значок Zapret Dev (янтарный «Z_»), чтобы не путать с Zapret
 set ICO=dev.ico
-"%FW%\csc.exe" /nologo /target:winexe /optimize+ /utf8output /codepage:65001 /define:DEVTOOL /main:ZapretDevTool.Program ^
+"%CSC%" /nologo /langversion:7.3 /target:winexe /optimize+ /utf8output /codepage:65001 /define:DEVTOOL /main:ZapretDevTool.Program ^
   /out:..\ZapretDev.exe /win32icon:%ICO% ^
   /lib:"%FW%\WPF" ^
   /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll ^
