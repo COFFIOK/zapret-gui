@@ -418,7 +418,7 @@ namespace ZapretCS
         {
             Btn("LanClose").Click += (s, e) => Safe(() => CloseOverlay("Lan"));
             Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && Shown("LanOverlay")) CloseOverlay("Lan"); };
-            Btn("LanCreate").Click += (s, e) => Safe(() => LanJoin(LanRoom.NewCode()));
+            Btn("LanCreate").Click += (s, e) => Safe(() => LanJoin(LanRoom.NewCode(), E<TextBox>("LanName").Text));
             Btn("LanJoin").Click += (s, e) => Safe(LanJoinTyped);
             Btn("LanAdd").Click += (s, e) => Safe(LanAddTyped);
             Btn("LanLeave").Click += (s, e) => Safe(LanLeave);
@@ -432,6 +432,8 @@ namespace ZapretCS
             nodes.Text = (S.LanNodes ?? "");
             Action hint = () => El("LanCodeHint").Visibility = code.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             code.TextChanged += (s, e) => hint(); hint();
+            var room = E<TextBox>("LanName"); room.MaxLength = LanSavedRooms.NameMax;
+            room.TextChanged += (s, e) => El("LanNameHint").Visibility = room.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             code.KeyDown += (s, e) => { if (e.Key == Key.Enter) Safe(LanJoinTyped); };
 
             var more = E<TextBlock>("LanMoreBtn");
@@ -523,7 +525,7 @@ namespace ZapretCS
         {
             string c = LanRoom.Normalize(E<TextBox>("LanCode").Text);
             if (c == null) { LanStatus("Код — 12 букв и цифр, например K7M4-QX2D-P9WA", "#FF5E62"); return; }
-            LanJoin(c);
+            LanJoin(c, E<TextBox>("LanName").Text);
         }
 
         // только сохранить комнату, без подключения
@@ -531,9 +533,9 @@ namespace ZapretCS
         {
             string c = LanRoom.Normalize(E<TextBox>("LanCode").Text);
             if (c == null) { LanStatus("Код — 12 букв и цифр, например K7M4-QX2D-P9WA", "#FF5E62"); return; }
-            if (!LanSavedRooms.Add(lanRooms, c)) { LanStatus("Эта комната уже в списке", "#FFB547"); return; }
+            if (!LanSavedRooms.Add(lanRooms, c, E<TextBox>("LanName").Text)) { LanStatus("Эта комната уже в списке", "#FFB547"); return; }
             LanSaveRooms();
-            E<TextBox>("LanCode").Text = "";
+            E<TextBox>("LanCode").Text = ""; E<TextBox>("LanName").Text = "";
             LanRenderRooms();
             LanStatus("Комната добавлена", "#3DDC97");
         }
@@ -598,7 +600,13 @@ namespace ZapretCS
                 rename(n);
             };
             name.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; Keyboard.ClearFocus(); } };
-            left.Children.Add(name);
+            // карандаш рядом с названием: видно, что его можно поменять
+            var pen = new Border { Width = 22, Height = 22, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Translate.T("Переименовать"), Child = new System.Windows.Shapes.Path { Data = (Geometry)win.FindResource("PxPen"), Fill = Theme.B("#8A90A0"), Stretch = Stretch.None, SnapsToDevicePixels = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            pen.MouseLeftButtonUp += (s, e) => { name.Focus(); name.SelectAll(); };
+            DockPanel.SetDock(pen, Dock.Right);
+            var top = new DockPanel();
+            top.Children.Add(pen); top.Children.Add(name);
+            left.Children.Add(top);
             // отступ 2 — как у текста внутри поля ввода
             var code = new TextBlock { Text = r.Code, FontFamily = new FontFamily("Consolas"), FontSize = 13, Foreground = Theme.B("#8A90A0"), Margin = new Thickness(2, 2, 0, 0), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Translate.T("Нажми, чтобы скопировать") };
             code.MouseLeftButtonUp += (s, e) => copy();
@@ -608,7 +616,7 @@ namespace ZapretCS
             return b;
         }
 
-        void LanJoin(string c)
+        void LanJoin(string c, string name = "")
         {
             if (lanBusy || lanCode == c) return;
             string nick = Regex.Replace(E<TextBox>("LanNick").Text.Trim(), @"[^\p{L}\p{Nd}_\-\. ]", "");
@@ -635,8 +643,11 @@ namespace ZapretCS
                     {
                         lanBusy = false;
                         lanCode = c;
-                        LanSavedRooms.Add(lanRooms, c); LanSaveRooms();
-                        E<TextBox>("LanCode").Text = "";
+                        name = LanSavedRooms.CleanName(name);
+                        // комната уже в списке, но название вписали заново — меняем его
+                        if (!LanSavedRooms.Add(lanRooms, c, name) && name != "") lanRooms.First(r => r.Code == c).Name = name;
+                        LanSaveRooms();
+                        E<TextBox>("LanCode").Text = ""; E<TextBox>("LanName").Text = "";
                         E<TextBlock>("LanRoomCode").Text = c;
                         E<TextBlock>("LanMyIp").Text = "…";
                         var peers = E<StackPanel>("LanPeers"); peers.Children.Clear();

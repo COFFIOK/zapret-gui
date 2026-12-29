@@ -37,6 +37,14 @@
                 <TextBox x:Name="LanNick" Background="Transparent" BorderThickness="0" Foreground="#E6E8EE" CaretBrush="#3DDC97" FontSize="13.5"
                          Padding="8,0" VerticalContentAlignment="Center" MaxLength="24"/>
               </Border>
+              <TextBlock Text="Название комнаты" FontSize="13" Margin="0,16,0,6"/>
+              <Border Background="#22262F" BorderBrush="#2E3340" BorderThickness="2" Height="44">
+                <Grid>
+                  <TextBlock x:Name="LanNameHint" Text="можно не заполнять" Foreground="#5A6070" FontSize="13" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                  <TextBox x:Name="LanName" Background="Transparent" BorderThickness="0" Foreground="#E6E8EE" CaretBrush="#3DDC97" FontSize="13.5"
+                           Padding="8,0" VerticalContentAlignment="Center"/>
+                </Grid>
+              </Border>
               <Button x:Name="LanCreate" Style="{StaticResource AccentBtn}" Content="Создать комнату" Padding="22,12" Margin="0,16,0,0"/>
               <TextBlock Text="Или добавить по коду друга" FontSize="13" Margin="0,22,0,6"/>
               <DockPanel>
