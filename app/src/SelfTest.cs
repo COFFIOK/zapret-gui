@@ -101,6 +101,10 @@ namespace ZapretCS
                 win.Show();
                 Settle(win);
                 if (l == "en") Translate.InitForTest(win);
+                // сохранённые комнаты: обычная и подключённая, с самым длинным названием
+                var rooms = (StackPanel)win.FindName("LanRooms");
+                rooms.Children.Add(MainUi.LanRoomRow(win, new LanSaved { Code = "K7M4-QX2D-P9WA", Name = "Minecraft" }, false, () => { }, n => { }, () => { }, () => { }));
+                rooms.Children.Add(MainUi.LanRoomRow(win, new LanSaved { Code = "WWWW-MMMM-QQQQ", Name = new string('W', LanSavedRooms.NameMax) }, true, () => { }, n => { }, () => { }, () => { }));
                 Scenes();
                 win.Close();
             }
