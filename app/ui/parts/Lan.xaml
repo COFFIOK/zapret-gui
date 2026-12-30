@@ -24,6 +24,11 @@
         </DockPanel>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="0,0,8,0">
+            <!-- сохранённые комнаты (место в окне меняет LanShowRoom) -->
+            <StackPanel x:Name="LanRoomsBox" Visibility="Collapsed" Margin="0,0,0,14">
+              <TextBlock Text="Мои комнаты" FontSize="13" Margin="0,0,0,8"/>
+              <StackPanel x:Name="LanRooms"/>
+            </StackPanel>
             <!-- вне комнаты -->
             <StackPanel x:Name="LanIdle">
               <TextBlock Text="Сеть для игр с друзьями, как Хамачи: создай комнату и отправь код — друзья окажутся с тобой в одной локальной сети." Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,16"/>
@@ -32,10 +37,19 @@
                 <TextBox x:Name="LanNick" Background="Transparent" BorderThickness="0" Foreground="#E6E8EE" CaretBrush="#3DDC97" FontSize="13.5"
                          Padding="8,0" VerticalContentAlignment="Center" MaxLength="24"/>
               </Border>
+              <TextBlock Text="Название комнаты" FontSize="13" Margin="0,16,0,6"/>
+              <Border Background="#22262F" BorderBrush="#2E3340" BorderThickness="2" Height="44">
+                <Grid>
+                  <TextBlock x:Name="LanNameHint" Text="можно не заполнять" Foreground="#5A6070" FontSize="13" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                  <TextBox x:Name="LanName" Background="Transparent" BorderThickness="0" Foreground="#E6E8EE" CaretBrush="#3DDC97" FontSize="13.5"
+                           Padding="8,0" VerticalContentAlignment="Center"/>
+                </Grid>
+              </Border>
               <Button x:Name="LanCreate" Style="{StaticResource AccentBtn}" Content="Создать комнату" Padding="22,12" Margin="0,16,0,0"/>
-              <TextBlock Text="Или войти по коду друга" FontSize="13" Margin="0,22,0,6"/>
+              <TextBlock Text="Или добавить по коду друга" FontSize="13" Margin="0,22,0,6"/>
               <DockPanel>
-                <Button x:Name="LanJoin" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Войти" Padding="22,0" Margin="8,0,0,0"/>
+                <Button x:Name="LanJoin" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Войти" Padding="16,0" Margin="8,0,0,0"/>
+                <Button x:Name="LanAdd" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Добавить" Padding="16,0" Margin="8,0,0,0" ToolTip="Сохранить в список, не подключаясь"/>
                 <Border Background="#22262F" BorderBrush="#2E3340" BorderThickness="2" Height="44">
                   <Grid>
                     <TextBlock x:Name="LanCodeHint" Text="например K7M4-QX2D-P9WA" Foreground="#5A6070" FontSize="13" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
@@ -74,7 +88,7 @@
               <StackPanel x:Name="LanPeers"/>
               <Button x:Name="LanLeave" Style="{StaticResource Btn}" Content="Выйти из комнаты" Padding="22,12" Margin="0,12,0,0"/>
               <TextBlock Text="Сеть работает, пока Zapret открыт — можно закрыть это окно или свернуть Zapret в трей." Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="0,12,0,0"/>
-              <TextBlock x:Name="LanLog2" Text="Журнал" Foreground="#7FE8B8" FontSize="12" Cursor="Hand" Margin="0,8,0,0" HorizontalAlignment="Left"/>
+              <TextBlock x:Name="LanLog2" Text="Журнал" Foreground="#7FE8B8" FontSize="12" Cursor="Hand" Margin="0,8,0,20" HorizontalAlignment="Left"/>
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
