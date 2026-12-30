@@ -21,6 +21,7 @@ namespace ZapretCS
             try { LogicFolders(tmp); } catch (Exception ex) { Problem("логика", "папки и стратегии: " + ex); }
             finally { try { Directory.Delete(tmp, true); } catch { } }
             try { LogicMines(); } catch (Exception ex) { Problem("логика", "сапёр: " + ex.Message); }
+            try { LogicLanRooms(); } catch (Exception ex) { Problem("логика", "комнаты игровой сети: " + ex.Message); }
             try { LogicInfra(); } catch (Exception ex) { Problem("логика", "запуск программ и настройки: " + ex.Message); }
             try
             {
@@ -103,6 +104,28 @@ namespace ZapretCS
         }
 
         // запускатель программ и настройки с типами
+        void LogicLanRooms()
+        {
+            const string a = "K7M4-QX2D-P9WA", b = "ABCD-EFGH-JKLM";
+            var l = new List<LanSaved>();
+            Check(LanSavedRooms.Add(l, a) && LanSavedRooms.Add(l, b, " Мой|сервер\n") && !LanSavedRooms.Add(l, a), "комнаты: добавление без повторов");
+            Check(l[0].Name == Translate.T("Комната") + " 1" && l[1].Name == "Мойсервер", "комнаты: названия");
+            var r = LanSavedRooms.Parse(LanSavedRooms.Format(l) + "\nмусор|x\n");
+            Check(r.Count == 2 && r[0].Code == a && r[1].Code == b && r[1].Name == "Мойсервер", "комнаты: сохранение и чтение списка");
+            Check(LanSavedRooms.Parse(null).Count == 0 && LanSavedRooms.Parse("").Count == 0, "комнаты: пустой список");
+
+            string f = Path.Combine(Path.GetTempPath(), "zapret-lan-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".json");
+            try
+            {
+                File.WriteAllText(f, "{\"cfgVer\": 1, \"lanLastRoom\": \"" + a + "\"}", Encoding.UTF8);
+                var c = new Settings(f);
+                Check(c.LanRooms == a + "|Комната 1" && !c.Has("lanLastRoom"), "комнаты: перенос последней комнаты в список");
+                c.LanRooms = ""; c.Save();
+                Check(LanSavedRooms.Parse(new Settings(f).LanRooms).Count == 0, "комнаты: удалённая комната не возвращается");
+            }
+            finally { try { File.Delete(f); } catch { } }
+        }
+
         void LogicInfra()
         {
             var r = Proc.Run("cmd.exe", "/c echo hello& exit 3", 10000);

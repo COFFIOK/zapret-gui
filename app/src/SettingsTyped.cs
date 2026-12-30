@@ -18,9 +18,9 @@ namespace ZapretCS
         public string FallbackMain { get => Str("fallbackMain"); set => Set("fallbackMain", value); }
         public string LanEtVer { get => Str("lanEtVer"); set => Set("lanEtVer", value); }
         public string Lang { get => Str("lang"); set => Set("lang", value); }
-        public string LanLastRoom { get => Str("lanLastRoom"); set => Set("lanLastRoom", value); }
         public string LanNick { get => Str("lanNick"); set => Set("lanNick", value); }
         public string LanNodes { get => Str("lanNodes"); set => Set("lanNodes", value); }
+        public string LanRooms { get => Str("lanRooms"); set => Set("lanRooms", value); }
         public string MinesBadges { get => Str("minesBadges"); set => Set("minesBadges", value); }
         public int MinesLosses { get => Int("minesLosses"); set => Set("minesLosses", value); }
         public int MinesLvl { get => Int("minesLvl"); set => Set("minesLvl", value); }
@@ -48,7 +48,7 @@ namespace ZapretCS
         public void Remove(string key) { d.Remove(key); }
 
         // версия схемы настроек; каждый шаг переносит старые ключи один раз
-        const int SchemaVersion = 1;
+        const int SchemaVersion = 2;
         void Migrate()
         {
             int ver = Int("cfgVer");
@@ -61,6 +61,13 @@ namespace ZapretCS
                 // «свёрнутые сайты» стали режимом вида
                 if (!Has("viewMode") && Bool("sitesCollapsed")) Set("viewMode", 1);
                 Remove("sitesCollapsed");
+            }
+            if (ver < 2)
+            {
+                // последняя комната игровой сети стала первой в списке сохранённых
+                string room = LanRoom.Normalize(Str("lanLastRoom"));
+                if (room != null && !Has("lanRooms")) LanRooms = room + "|" + (Lang == "en" ? "Room 1" : "Комната 1");
+                Remove("lanLastRoom");
             }
             Set("cfgVer", SchemaVersion);
             try { Save(); } catch (System.Exception ex) { Log.Write("settings migrate: " + ex.Message); }

@@ -58,6 +58,46 @@ namespace ZapretCS
         public static string NetSecret(string code) { return Hash("secret:" + code); }
     }
 
+    // ---------- сохранённые комнаты: в настройках «код|название», по строке на комнату ----------
+    class LanSaved { public string Code, Name; }
+
+    static class LanSavedRooms
+    {
+        public const int NameMax = 24;
+        public static List<LanSaved> Parse(string s)
+        {
+            var list = new List<LanSaved>();
+            foreach (var line in (s ?? "").Split('\n'))
+            {
+                int k = line.IndexOf('|');
+                string code = LanRoom.Normalize(k < 0 ? line : line.Substring(0, k));
+                if (code != null) Add(list, code, k < 0 ? "" : line.Substring(k + 1));
+            }
+            return list;
+        }
+        public static string Format(List<LanSaved> list) { return string.Join("\n", list.Select(r => r.Code + "|" + r.Name)); }
+
+        public static string CleanName(string s)
+        {
+            s = Regex.Replace(s ?? "", @"[\p{C}|]", "").Trim();
+            return s.Length > NameMax ? s.Substring(0, NameMax).Trim() : s;
+        }
+
+        // false — такая комната уже есть; без названия — «Комната N» с первым свободным номером
+        public static bool Add(List<LanSaved> list, string code, string name = "")
+        {
+            if (list.Any(r => r.Code == code)) return false;
+            name = CleanName(name);
+            for (int n = 1; name == ""; n++)
+            {
+                string t = Translate.T("Комната") + " " + n;
+                if (!list.Any(r => r.Name == t)) name = t;
+            }
+            list.Add(new LanSaved { Code = code, Name = name });
+            return true;
+        }
+    }
+
     // задание Windows: дочерние процессы закрываются вместе с Zapret, даже если он упал
     static class Job
     {
@@ -347,6 +387,7 @@ namespace ZapretCS
     partial class MainUi
     {
         string lanCode;
+        List<LanSaved> lanRooms = new List<LanSaved>();
         readonly Dictionary<string, LanCheck> lanChecks = new Dictionary<string, LanCheck>();
         List<LanPeer> lanLastList;
         bool lanBusy, lanPolling;
@@ -377,8 +418,9 @@ namespace ZapretCS
         {
             Btn("LanClose").Click += (s, e) => Safe(() => CloseOverlay("Lan"));
             Win.KeyDown += (s, e) => { if (e.Key == Key.Escape && Shown("LanOverlay")) CloseOverlay("Lan"); };
-            Btn("LanCreate").Click += (s, e) => Safe(() => LanJoin(LanRoom.NewCode()));
+            Btn("LanCreate").Click += (s, e) => Safe(() => LanJoin(LanRoom.NewCode(), E<TextBox>("LanName").Text));
             Btn("LanJoin").Click += (s, e) => Safe(LanJoinTyped);
+            Btn("LanAdd").Click += (s, e) => Safe(LanAddTyped);
             Btn("LanLeave").Click += (s, e) => Safe(LanLeave);
             Btn("LanCopy").Click += (s, e) => Safe(() => { LanCopyText(lanCode); LanStatus("Код скопирован — отправь его друзьям", "#3DDC97"); });
             Btn("LanReinstall").Click += (s, e) => Safe(LanReinstall);
@@ -386,10 +428,12 @@ namespace ZapretCS
 
             var nick = E<TextBox>("LanNick"); var code = E<TextBox>("LanCode"); var nodes = E<TextBox>("LanNodes");
             nick.Text = (S.LanNick ?? S.ChatNick ?? Environment.UserName);
-            code.Text = (S.LanLastRoom ?? "");
+            lanRooms = LanSavedRooms.Parse(S.LanRooms);
             nodes.Text = (S.LanNodes ?? "");
             Action hint = () => El("LanCodeHint").Visibility = code.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             code.TextChanged += (s, e) => hint(); hint();
+            var room = E<TextBox>("LanName"); room.MaxLength = LanSavedRooms.NameMax;
+            room.TextChanged += (s, e) => El("LanNameHint").Visibility = room.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             code.KeyDown += (s, e) => { if (e.Key == Key.Enter) Safe(LanJoinTyped); };
 
             var more = E<TextBlock>("LanMoreBtn");
@@ -481,18 +525,111 @@ namespace ZapretCS
         {
             string c = LanRoom.Normalize(E<TextBox>("LanCode").Text);
             if (c == null) { LanStatus("Код — 12 букв и цифр, например K7M4-QX2D-P9WA", "#FF5E62"); return; }
-            LanJoin(c);
+            LanJoin(c, E<TextBox>("LanName").Text);
         }
 
-        void LanJoin(string c)
+        // только сохранить комнату, без подключения
+        void LanAddTyped()
+        {
+            string c = LanRoom.Normalize(E<TextBox>("LanCode").Text);
+            if (c == null) { LanStatus("Код — 12 букв и цифр, например K7M4-QX2D-P9WA", "#FF5E62"); return; }
+            if (!LanSavedRooms.Add(lanRooms, c, E<TextBox>("LanName").Text)) { LanStatus("Эта комната уже в списке", "#FFB547"); return; }
+            LanSaveRooms();
+            E<TextBox>("LanCode").Text = ""; E<TextBox>("LanName").Text = "";
+            LanRenderRooms();
+            LanStatus("Комната добавлена", "#3DDC97");
+        }
+
+        void LanSaveRooms() { S.LanRooms = LanSavedRooms.Format(lanRooms); S.Save(); }
+
+        void LanDeleteRoom(LanSaved r)
         {
             if (lanBusy) return;
+            if (!Ask("Удалить комнату?", r.Name + " · " + r.Code, "Удалить", "Отмена", true)) return;
+            if (lanBusy) return;
+            lanRooms.Remove(r);
+            LanSaveRooms();
+            if (lanCode == r.Code) LanLeave();
+            else { LanRenderRooms(); LanStatus("Комната удалена", "#8A90A0"); }
+        }
+
+        void LanRenderRooms()
+        {
+            var panel = E<StackPanel>("LanRooms");
+            panel.Children.Clear();
+            foreach (var x in lanRooms)
+            {
+                var r = x;
+                bool on = lanCode == r.Code;
+                panel.Children.Add(LanRoomRow(Win, r, on,
+                    () => Safe(() => { if (on) LanLeave(); else LanJoin(r.Code); }),
+                    name => { if (name == r.Name) return; r.Name = name; LanSaveRooms(); },
+                    () => { LanCopyText(r.Code); LanStatus("Код скопирован — отправь его друзьям", "#3DDC97"); },
+                    () => Safe(() => LanDeleteRoom(r))));
+            }
+            El("LanRoomsBox").Visibility = lanRooms.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // строка комнаты; без состояния приложения — её же показывает самопроверка интерфейса
+        internal static UIElement LanRoomRow(Window win, LanSaved r, bool on, Action toggle, Action<string> rename, Action copy, Action delete)
+        {
+            var b = new Border { Background = Theme.B(on ? "#1B3329" : "#1E2129"), BorderBrush = Theme.B(on ? "#2D5A47" : "#262A33"), BorderThickness = new Thickness(2), Padding = new Thickness(12, 8, 8, 8), Margin = new Thickness(0, 0, 0, 8) };
+            var g = new DockPanel();
+
+            var del = new Button { Style = (Style)win.FindResource("DelBtn"), ToolTip = Translate.T("Удалить комнату"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+            del.Click += (s, e) => delete();
+            DockPanel.SetDock(del, Dock.Right);
+            g.Children.Add(del);
+
+            var go = new Button { Style = (Style)win.FindResource("Btn"), Content = Translate.T(on ? "Отключиться" : "Войти"), MinWidth = 118, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            go.Click += (s, e) => toggle();
+            DockPanel.SetDock(go, Dock.Right);
+            g.Children.Add(go);
+
+            var dot = new System.Windows.Shapes.Rectangle { Width = 8, Height = 8, Fill = Theme.B(on ? "#3DDC97" : "#5A6070"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            DockPanel.SetDock(dot, Dock.Left);
+            g.Children.Add(dot);
+
+            var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var name = new TextBox { Text = r.Name, MaxLength = LanSavedRooms.NameMax, FontSize = 14.5, FontWeight = FontWeights.SemiBold, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), Foreground = Theme.B("#E6E8EE"), CaretBrush = Theme.B("#3DDC97"), ToolTip = Translate.T("Нажми, чтобы переименовать") };
+            name.LostKeyboardFocus += (s, e) =>
+            {
+                string n = LanSavedRooms.CleanName(name.Text);
+                if (n == "") n = r.Name;
+                name.Text = n;
+                rename(n);
+            };
+            name.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; Keyboard.ClearFocus(); } };
+            // карандаш рядом с названием: видно, что его можно поменять
+            var pen = new Border { Width = 22, Height = 22, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Translate.T("Переименовать"), Child = new System.Windows.Shapes.Path { Data = (Geometry)win.FindResource("PxPen"), Fill = Theme.B("#8A90A0"), Stretch = Stretch.None, SnapsToDevicePixels = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            pen.MouseLeftButtonUp += (s, e) => { name.Focus(); name.SelectAll(); };
+            DockPanel.SetDock(pen, Dock.Right);
+            var top = new DockPanel();
+            top.Children.Add(pen); top.Children.Add(name);
+            left.Children.Add(top);
+            // отступ 2 — как у текста внутри поля ввода
+            var code = new TextBlock { Text = r.Code, FontFamily = new FontFamily("Consolas"), FontSize = 13, Foreground = Theme.B("#8A90A0"), Margin = new Thickness(2, 2, 0, 0), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Translate.T("Нажми, чтобы скопировать") };
+            code.MouseLeftButtonUp += (s, e) => copy();
+            left.Children.Add(code);
+            g.Children.Add(left);
+            b.Child = g;
+            return b;
+        }
+
+        void LanJoin(string c, string name = "")
+        {
+            if (lanBusy || lanCode == c) return;
             string nick = Regex.Replace(E<TextBox>("LanNick").Text.Trim(), @"[^\p{L}\p{Nd}_\-\. ]", "");
             if (nick == "") { LanStatus("Впиши ник", "#FF5E62"); E<TextBox>("LanNick").Focus(); return; }
             string nodes = E<TextBox>("LanNodes").Text.Trim();
             string bad = LanEt.CheckNodes(nodes);
             if (bad != null) { LanStatus("Узел записан неверно: " + bad + " — нужно как tcp://1.2.3.4:11010", "#FF5E62"); return; }
             S.LanNick = nick; S.LanNodes = nodes; S.Save();
+            if (lanCode != null)      // переход из другой комнаты: старую сеть остановит LanEt.Start
+            {
+                lanTimer.Stop(); lanCode = null; lanLastList = null; lanChecks.Clear();
+                LanShowRoom(false, false);
+            }
             lanBusy = true;
             LanStatus("Подготовка…", "#FFB547");
             ThreadPool.QueueUserWorkItem(_ =>
@@ -500,12 +637,17 @@ namespace ZapretCS
                 try
                 {
                     if (!LanEt.Installed) { string v = LanEt.Install(m => Win.Dispatcher.BeginInvoke(new Action(() => LanStatus(m, "#FFB547")))); S.LanEtVer = v; }
+                    LanSpeed.StopServe();
                     LanEt.Start(c, nick, nodes);
                     Win.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         lanBusy = false;
-                        lanCode = c; S.LanLastRoom = c; S.Save();
-                        E<TextBox>("LanCode").Text = c;
+                        lanCode = c;
+                        name = LanSavedRooms.CleanName(name);
+                        // комната уже в списке, но название вписали заново — меняем его
+                        if (!LanSavedRooms.Add(lanRooms, c, name) && name != "") lanRooms.First(r => r.Code == c).Name = name;
+                        LanSaveRooms();
+                        E<TextBox>("LanCode").Text = ""; E<TextBox>("LanName").Text = "";
                         E<TextBlock>("LanRoomCode").Text = c;
                         E<TextBlock>("LanMyIp").Text = "…";
                         var peers = E<StackPanel>("LanPeers"); peers.Children.Clear();
@@ -527,12 +669,19 @@ namespace ZapretCS
 
         void LanLeave()
         {
+            if (lanBusy || lanCode == null) return;
             lanTimer.Stop();
-            ThreadPool.QueueUserWorkItem(_ => { LanSpeed.StopServe(); LanEt.Stop(); });
-            lanCode = null;
+            lanCode = null; lanLastList = null;
             lanChecks.Clear();
             LanShowRoom(false, true);
-            LanStatus("Ты вышел из комнаты", "#8A90A0");
+            // пока старая сеть не остановлена, войти нельзя: иначе остановка закроет уже новую
+            lanBusy = true;
+            LanStatus("Отключаюсь…", "#FFB547");
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { LanSpeed.StopServe(); LanEt.Stop(); } catch (Exception logEx) { Log.Err("lan leave", logEx); }
+                Win.Dispatcher.BeginInvoke(new Action(() => { lanBusy = false; LanStatus("Ты вышел из комнаты", "#8A90A0"); }));
+            });
         }
 
         void LanReinstall()
@@ -720,6 +869,11 @@ namespace ZapretCS
             hide.Visibility = Visibility.Collapsed;
             show.Visibility = Visibility.Visible;
             E<TextBox>("LanNick").IsEnabled = !room;
+            // список комнат: вне комнаты — сверху, в комнате — под её данными
+            var box = El("LanRoomsBox"); var host = (StackPanel)box.Parent;
+            host.Children.Remove(box);
+            host.Children.Insert(room ? host.Children.Count : 0, box);
+            LanRenderRooms();
             LanUpdateDot(room);
             if (!animate || Anim.Eco) return;
             var tt = new TranslateTransform(); show.RenderTransform = tt;
